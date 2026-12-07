@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LouArte sports photography</title>
+<meta name="claude:search" content="Portfolio site for LouArte, a sports photographer. Photo cards fly through 3D formations as you scroll from football to basketball to volleyball, then a photo editing sequence and a booking section.">
+<meta name="description" content="LouArte photographs football, basketball and volleyball at the University of New Haven. See the work, the editing, and book Lou for your next game.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#book">Skip to booking</a>
+
+<header class="bar">
+  <a class="bar-logo" href="#top" aria-label="LouArte, back to the start" data-ink></a>
+  <nav class="bar-nav" aria-label="Sections">
+    <a href="#football" data-ink>Football</a>
+    <a href="#basketball" data-ink>Basketball</a>
+    <a href="#volleyball" data-ink>Volleyball</a>
+    <a href="#editing" data-ink>Editing</a>
+    <a href="#about" data-ink>About</a>
+  </nav>
+  <a class="bar-book" href="#book" data-ink>Book Lou</a>
+  <button class="bar-menu" type="button" aria-expanded="false" aria-controls="menu" data-ink>Menu</button>
+</header>
+
+<div class="menu" id="menu" hidden>
+  <a href="#football">Football</a><a href="#basketball">Basketball</a><a href="#volleyball">Volleyball</a><a href="#editing">Editing</a><a href="#about">About Lou</a><a href="#book">Book Lou</a>
+</div>
+
+<main id="stage">
+  <section class="panel" data-ch="top" style="--ground:#000;--ink:#fff">
+    <h1 class="hero-mark"><span class="vh">LouArte</span></h1>
+    <p class="note">Sports photography from the sidelines of the University of New Haven.</p>
+  </section>
+  <section class="panel" data-ch="football" style="--ground:#0a5bd3;--ink:#fff">
+    <h2 class="word">Football</h2>
+    <p class="note">Game days on the blue turf with the New Haven Chargers.</p>
+  </section>
+  <section class="panel" data-ch="basketball" style="--ground:#f2601d;--ink:#000">
+    <h2 class="word">Basketball</h2>
+    <p class="note">Practice dunks, contested shots and the faces in between.</p>
+  </section>
+  <section class="panel" data-ch="volleyball" style="--ground:#0c1550;--ink:#ffb81c">
+    <h2 class="word">Volleyball</h2>
+    <p class="note">Right at the net, where a point turns in half a second.</p>
+  </section>
+  <section class="panel" data-ch="editing" style="--ground:#8a8a8a;--ink:#000">
+    <h2 class="word">Editing</h2>
+    <ol class="steps">
+      <li><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
+      <li><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
+      <li><h3>Colour</h3><p>Deep blacks, true jerseys, skin that looks like skin.</p></li>
+    </ol>
+  </section>
+  <section class="panel" data-ch="about" style="--ground:#fff;--ink:#000">
+    <h2 class="word">About Lou</h2>
+    <div class="note about">
+      <p>Lou covers football, basketball and volleyball at the University of New Haven.</p>
+      <p>He shoots the game, then edits the photos himself.</p>
+    </div>
+    <img class="lou" src="assets/lou.webp" width="1200" height="2000" loading="lazy" alt="Lou checking a shot on the back of his camera at a New Haven game">
+  </section>
+  <section class="panel" data-ch="book" style="--ground:#000;--ink:#fff">
+    <h2 class="word">Book Lou</h2>
+    <div class="note book">
+      <p>Got a game coming up? Tell Lou the sport, the place and the date.</p>
+      <p class="links"></p>
+    </div>
+  </section>
+</main>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div id="track" aria-hidden="true"></div>
+
+<dialog class="box" aria-label="Photo">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button type="button" class="box-prev">Previous</button>
+  <button type="button" class="box-next">Next</button>
+  <button type="button" class="box-close">Close</button>
+</dialog>
+
+<div class="load" role="status"><span class="vh">Loading photos</span><div class="load-mark"></div></div>
+
+<script src="vendor/lenis.min.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
