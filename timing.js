@@ -26,11 +26,12 @@ export function edLayout(V) {
   };
 }
 
-// Selected work: the three cards fill what the title leaves free. In px: width, distance between centres, centre of the middle card
+// Selected work: the four cards fill what the title leaves free, in a row, or two and two on a screen taller than wide.
+// In px: k width, dx distance in the row, at[sport] the centre of each card, gap between a card and its word
 export function workCards(root) {
-  const stage = root.querySelector('.rb-stage'), title = root.querySelector('.rb-title'), W = stage.clientWidth, H = stage.clientHeight, tall = W < 761, top = title.offsetTop + title.offsetHeight + (tall ? 14 : 20), free = H - top - (tall ? 20 : 88);
-  const k = tall ? Math.min(W * .5, (free - 28) / 3.75) : Math.min(H * .46, W * .262, free / 1.25);
-  return { k, dx: tall ? 0 : k * 1.12, dy: tall ? k * 1.25 + 14 : 0, y: top + free / 2 };
+  const stage = root.querySelector('.rb-stage'), title = root.querySelector('.rb-title'), W = stage.clientWidth, H = stage.clientHeight, two = W < 761 || W < H, top = title.offsetTop + title.offsetHeight + (two ? 16 : 20);
+  if (two) { const word = 48, free = H - top - 12, k = Math.min(W * .4, (free / 2 - word) / 1.25), row = k * 1.25 + word, g = k * .04 + 8, y = top + Math.max(0, free - 2 * row) * .4 + k * .625; return { k, two, dx: k + g, gap: 12, at: [0, 1, 2, 3].map(l => ({ x: W / 2 + (l % 2 - .5) * (k + g), y: y + (l >> 1) * row })) }; }
+  const free = H - top - 88, k = Math.min(H * .46, W * .2, free / 1.25), dx = k * 1.1; return { k, two, dx, gap: 24, at: [0, 1, 2, 3].map(l => ({ x: W / 2 + (l - 1.5) * dx, y: top + free / 2 })) };
 }
 
 // where the portrait sits (px): a framed picture on the right, or at the top on a phone

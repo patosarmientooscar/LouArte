@@ -17,9 +17,11 @@ export const CONFIG = {
 // To show a real pair, put the unedited file here (same framing as 'after').
 export const EDIT = { id: '37', after: 'photos/full/37.jpg', before: '' };
 
-// How we work (ribbon.js): 18 photos from photos/card, in this order: football, basketball, volleyball, football...
-// The order decides which of the three streams a photo joins, and 18 must divide the ring (SET.ring, 36 cards).
-export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '64', '56', '15', '38', '47', '12', '22', '54', '11'];
+// How we work (ribbon.js): photos from photos/card, in this order: football, basketball, volleyball, track, football...
+// The order decides which of the four streams a photo joins, so the list is always a multiple of four (track has four photos: 60 is there twice).
+export const RIBBON = ['37', '05', '09', '62', '31', '57', '18', '60', '23', '49', '20', '63', '64', '56', '15', '61', '38', '47', '12', '60'];
+// Selected work: the photo on each card (from the list above), in the order of the sports
+export const COVERS = ['37', '57', '09', '62'];
 
 // Hero: one photo at a time, its athlete cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
 // in front of the heading. Values measured on a 1440 x 816 area:
@@ -30,13 +32,14 @@ export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '64
 //   wide: only on computers (on a phone this close-up would cover the whole heading)
 // main.js scales these to every screen and keeps the photo covering it.
 //   over the words that stand in front of the athlete on this photo: 0 BUILT, 1 FOR, 2 THE, 3 MOMENT (overM: on a phone)
+//   lift a part of the athlete [x0, y0, x1, y1] that stands in front of everything, without the outline over it
 // The heading's gold, the same as "legendary" (.rb-gold in ribbon.css). band: length of one round of tones, in heights of a capital.
 // edge: thickness of the line that is left of a letter over the athlete, against the size of the type. veil: how much gold is left inside that line
 export const GOLD = { band: 4.4, edge: .018, veil: .2, tones: [[0, '#a86a08'], [.14, '#d99a1c'], [.3, '#f6c945'], [.45, '#dfa022'], [.6, '#a9690a'], [.76, '#e0a324'], [.88, '#f3c23c'], [1, '#a86a08']] };
 export const HERO = [
   { id: '38', over: [], overM: [3], size: [2048, 1638], m: [1, 925, 819], w: 1560, cx: 985, dy: -250, keep: [930, 480, 1180, 830], alt: 'Number 10 leaps with one arm raised in front of the stands' },
   { id: '22', over: [1], overM: [0, 2, 3], size: [2048, 1582], m: [1, 1140, 791], w: 1440, cx: 1120, dy: 0, keep: [900, 170, 1420, 800], alt: 'Black and white frame of a player tucking the ball away' },
-  { id: '60', over: [], overM: [2, 3], size: [2048, 1538], m: [1, 1085, 769], w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], alt: 'Sprinters leave the blocks, the one in gold in front' },
+  { id: '60', lift: [696, 560, 868, 850], over: [], overM: [2, 3], size: [2048, 1538], m: [1, 1085, 769], w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], alt: 'Sprinters leave the blocks, the one in gold in front' },
   { id: '64', over: [1], overM: [1, 2, 3], size: [1762, 1410], m: [1, 1030, 705], w: 1560, cx: 985, dy: -330, keep: [620, 290, 1290, 620], alt: 'A receiver pulls in the ball with a defender stretching for it' },
   { id: '65', over: [0, 1, 3], overM: [], wide: true, size: [1638, 2048], m: [1, 880, 1024], w: 1440, cx: 819, dy: -500, keep: [900, 1000, 1330, 1300], alt: 'A player with eye black stares at the field from the bench' },
   { id: '67', over: [0], overM: [2, 3], size: [2048, 1152], m: [1, 615, 576], w: 1440, cx: 1024, dy: 0, keep: [320, 400, 1000, 900], alt: 'A player on the floor, his teammates around him' },

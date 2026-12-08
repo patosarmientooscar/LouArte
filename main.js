@@ -1,4 +1,4 @@
-import { CONFIG, PHOTOS, HERO as HEROES, GOLD, EDIT, RIBBON } from './config.js';
+import { CONFIG, PHOTOS, HERO as HEROES, GOLD, EDIT, RIBBON, COVERS } from './config.js';
 import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards, louBox } from './timing.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,7 +17,7 @@ const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(
 
 /* ---------- photo viewer ---------- */
 const box = $('.box'), bi = $('img', box); let list = [], at = 0;
-const show = i => { at = (i + list.length) % list.length; bi.src = full(list[at]); bi.alt = list[at].alt; $('figcaption', box).textContent = list[at].alt; };
+const show = i => { at = (i + list.length) % list.length; bi.src = full(list[at]); bi.alt = list[at].alt; };
 bi.addEventListener('load', () => { if (CONFIG.hd) bi.style.clipPath = `inset(0 0 ${list[at].stamp / bi.naturalHeight * 100}% 0 round 6px)`; });
 function open(photo, from) {
   list = PHOTOS[photo.sport]; show(list.findIndex(p => p.id === photo.id)); box.showModal(); lenis?.stop();
@@ -100,8 +100,8 @@ function gold(x, a, b, top, cap, w) {
 const HG = { x: 0, y: 0, letters: [] };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
 // Each slot has two canvases, the photo and the athlete in front of the letters. Both are drawn in the same moment, from images that
 // are already decoded, with one rectangle: the athlete can never be seen twice or out of place, whatever the phone does with its images
-const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j], key: '' }));
-const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring'), heroStage = $('.hero-stage');
+const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], top: $$('.hero-top .slide')[j], lift: $$('.hero-lift')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j], key: '' }));
+const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), heroTop = $('.hero-top'), pauseBtn = $('.hero-pause'), ring = $('.ring'), heroStage = $('.hero-stage');
 const heroW = () => heroStage.clientWidth, heroH = () => heroStage.clientHeight;   // the stage, not the window: a phone's window grows and shrinks with its address bar
 const lite = innerWidth <= 820, heroSrc = h => `photos/${lite ? 'hero-m' : 'hero'}/${h.id}.webp`, cutSrc = h => lite ? `photos/hero-m/front-${h.id}.webp` : `photos/front/front-${h.id}.webp`;   // phones get smaller files
 // Where a hero photo sits on a W x H area. Computer: the values in HERO are for 1440 x 816, the athlete stands in the heading's gap.
@@ -124,6 +124,9 @@ function heroDraw(sl, h = sl.h) {
   [sl.img, sl.cut].forEach((c, i) => { const w = Math.round(W * d), hh = Math.round(H * d); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, hh); x.imageSmoothingQuality = 'high'; if (p[i]) x.drawImage(p[i], b.x * d, b.y * d, h.size[0] * b.k * d, h.size[1] * b.k * d);
     // words that stand in front on this photo: the athlete's layer is open there, and the same athlete is in the photo behind the letters
     if (i) { x.setTransform(d, 0, 0, d, 0, 0); x.globalCompositeOperation = 'destination-out'; x.font = `400 ${HG.fs}px ${DISPLAY()}`; x.lineWidth = .8; for (const l of HG.letters) if ((isStack() ? h.overM : h.over)?.includes(l[5])) { x.fillText(l[4], l[0], l[3]); x.strokeText(l[4], l[0], l[3]); } x.globalCompositeOperation = 'source-over'; } });
+  const q = sl.lift, r = p[1] && h.lift; q.style.display = r ? 'block' : 'none';
+  if (r) { const f = p[1].naturalWidth / h.size[0], w = (r[2] - r[0]) * b.k, hh = (r[3] - r[1]) * b.k; q.width = Math.round(w * d); q.height = Math.round(hh * d); q.style.cssText = `display:block;left:${b.x + r[0] * b.k}px;top:${b.y + r[1] * b.k}px;width:${w}px;height:${hh}px`;
+    const x = q.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(p[1], r[0] * f, r[1] * f, (r[2] - r[0]) * f, (r[3] - r[1]) * f, 0, 0, q.width, q.height); }
   return true;
 }
 const heroName = (sl, t) => { for (const [k, v] of [['role', 'img'], ['aria-label', t]]) t ? sl.img.setAttribute(k, v) : sl.img.removeAttribute(k); };
@@ -142,7 +145,7 @@ function still() {
   root.classList.add('still');
   { const el = $('.ribbon'), g = document.createElement('div'); el.classList.add('rb-still'); g.className = 'rb-grid'; for (const id of RIBBON.slice(0, 9)) { const i = new Image(); i.src = `photos/card/${id}.webp`; i.alt = ''; i.loading = 'lazy'; g.append(i); } $('.rb-stage').prepend(g); }
   // one still photo with its player in front of the heading
-  const sl = slots[0]; slots[1].back.remove(); slots[1].front.remove();
+  const sl = slots[0]; slots[1].back.remove(); slots[1].front.remove(); slots[1].top.remove();
   const place = () => { fitType(); heroDraw(sl); };
   Promise.all([document.fonts.ready, heroFirst]).then(() => { place(); $('.hero').classList.add(slots[0].key ? 'up' : 'plain'); clearTimeout(window.heroWait); }); addEventListener('resize', place);
   const grid = (photos, sport) => { const g = document.createElement('div'); g.className = 'grid';
@@ -158,11 +161,11 @@ function still() {
 // the first screen opens without it. Its files are fetched before that, quietly, so it is there when it is needed.
 let ribbon = null, pace = () => {}; const ribbonEl = $('.ribbon');
 // Selected work as a normal screen, for when the long way there has already been seen: same title, same three cards, same places
-const workEl = $('.rb-work'), workTags = $$('.rb-stage .rb-tag').map((t, i) => { const w = document.createElement('div'), b = t.cloneNode(true), im = new Image(); w.className = 'rb-in'; w.style.setProperty('--i', i); im.alt = ''; im.decoding = 'async'; im.dataset.src = `photos/card/${RIBBON[[0, 7, 2][i]]}.webp`; b.prepend(im); w.append(b); workEl.append(w); return b; });
+const workEl = $('.rb-work'), workTags = $$('.rb-stage .rb-tag').map((t, i) => { const w = document.createElement('div'), b = t.cloneNode(true), im = new Image(); w.className = 'rb-in'; w.style.setProperty('--i', i); im.alt = ''; im.decoding = 'async'; im.dataset.src = `photos/card/${COVERS[i]}.webp`; b.prepend(im); w.append(b); workEl.append(w); return b; });
 { const t = $('.rb-stage .rb-title').cloneNode(true); t.querySelector('mask').remove(); t.querySelector('path').removeAttribute('mask'); workEl.prepend(t); }
 function placeWork() {
-  const c = workCards(ribbonEl), W = ribbonEl.clientWidth, tall = W < 761;   // like words() in ribbon.js
-  workTags.forEach((t, l) => { t.style.setProperty('--cw', c.k.toFixed(1) + 'px'); const x = tall ? W / 2 + c.k * .5 + 14 : W / 2 + (l - 1) * c.dx - c.k / 2, y = tall ? c.y + (l - 1) * c.dy - 14 : c.y + c.k * .625 + 24; t.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; });
+  const c = workCards(ribbonEl);   // like words() in ribbon.js
+  workTags.forEach((t, l) => { t.style.setProperty('--cw', c.k.toFixed(1) + 'px'); t.style.setProperty('--tg', c.gap + 'px'); t.style.transform = `translate3d(${(c.at[l].x - c.k / 2).toFixed(1)}px,${(c.at[l].y + c.k * .625 + c.gap).toFixed(1)}px,0)`; });
 }
 const signs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'];
 const awake = new Promise(go => { const f = () => { signs.forEach(s => removeEventListener(s, f)); go(); }; signs.forEach(s => addEventListener(s, f, { passive: true })); if (location.hash || scrollY > 0) f(); else pageUp.then(() => setTimeout(f, 15000)); });
@@ -184,7 +187,7 @@ async function run() {
   for (let j = 0; j < 16; j++) for (const s of ['football', 'basketball', 'volleyball']) { const p = PHOTOS[s][j]; if (p && !heroIds.has(p.id)) pool.push(p); }
   const mixed = fill(i => idx[i < HERO.length ? HERO[i].id : pool[(i - HERO.length) % pool.length].id]);
   // behind each of the three cards wait photos of its sport; the first one of each pile is the card you see
-  const SP = ['football', 'basketball', 'volleyball'], TOP = ['37', '57', '09']; L.work = fill(i => i < 3 ? idx[TOP[i]] : idx[PHOTOS[SP[i % 3]][Math.floor(i / 3) % PHOTOS[SP[i % 3]].length].id]);
+  const SP = Object.keys(NAMES); L.work = fill(i => i < 4 ? idx[COVERS[i]] : idx[PHOTOS[SP[i % 4]][Math.floor(i / 4) % PHOTOS[SP[i % 4]].length].id]);
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
 
@@ -305,7 +308,7 @@ async function run() {
   lenis = new Lenis({ lerp: .11, wheelMultiplier: .9, touchMultiplier: 1, syncTouch: false, autoRaf: false });
   /* ---------- what has been seen stays finished ----------
      The transitions are told once, on the way down. After that each section is one normal screen with its result, so the way back up is short:
-     You play (photos laid, drifting), Selected work, Editing (the finished photo), About (the portrait). A reload tells everything again.
+     You play (photos laid, drifting), We are built for big games (the whole sentence over the turning photos), Selected work, Editing (the finished photo), About (the portrait). A reload tells everything again.
      Sections shrink only where it cannot be seen: the stage on screen keeps its exact place and the scroll is corrected by the same amount */
   const short = { rb: false, ed: false, ab: false }, seen1 = { ed: false, ab: false }; let abHold = 0, abL = 1, still0 = 0, touching = 0, travel = 0, climb = 0, edRun = { from: 1, to: 1, t: 0, d: 1 };
   const edAt = now => lerp(edRun.from, edRun.to, ease(clamp((now - edRun.t) / edRun.d))), edGo = (to, from = edAt(performance.now()), d = clamp(Math.abs(to - from) * 2600, 500, 1900)) => { edRun = { from, to, t: performance.now(), d }; };
@@ -332,15 +335,15 @@ async function run() {
     if (st.a === 'editing' && !st.p) { if (going && !short.ed && y >= secs.editing.top - 1) shorten({ rb: 1, ed: 1 }, edS); else if (rest && !short.rb && y >= secs.editing.top) shorten({ rb: 1 }, $('#editing')); return; }
     if (short.rb || st.a !== 'work' || st.p) return;
     const s = (y - secs.rb.top) / H;
-    if (s >= 6.75 && going) { workEl.classList.add('in', 'now'); const gone = -V.rbY; shorten({ rb: 1 }, null, () => secs.rb.top + H + gone, true); setTimeout(() => workEl.classList.remove('now'), 100); }
-    else if (s > 1.9 && climb < -H * .55) { shorten({ rb: 1 }, null, () => secs.rb.top); $('.rb-stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); climb = 0; }   // turned back half way: straight to the finished wall
+    if (s >= 6.75 && going) { workEl.classList.add('in', 'now'); const gone = -V.rbY; shorten({ rb: 1 }, null, () => secs.rb.top + 2 * H + gone, true); setTimeout(() => workEl.classList.remove('now'), 100); }
+    else if (s > 1.9 && climb < -H * .55) { const line = s > 2.6; shorten({ rb: 1 }, null, () => secs.rb.top + (line ? H : 0)); $(line ? '.rb-line' : '.rb-stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); climb = 0; }   // turned back half way: straight to the sentence, or to the finished wall
   }
   for (const [e, n] of [['touchstart', 1], ['touchend', 0], ['touchcancel', 0]]) addEventListener(e, ev => { touching = n || ev.touches.length; still0 = performance.now(); }, { passive: true });
   new IntersectionObserver(([e]) => { if (e.intersectionRatio > .18) workEl.classList.add('in'); else if (!e.isIntersecting) workEl.classList.remove('in'); }, { threshold: [0, .2] }).observe(workEl);
 
   const target = id => {
     if (!id || id === 'top') return 0; if (id === 'contact') return maxY;
-    if (id === 'work') return short.rb ? secs.rb.top + H : secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
+    if (id === 'work') return short.rb ? secs.rb.top + 2 * H : secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
     const el = document.getElementById(id); if (!el) return null; const s = stops.find(s => s.el === el), a0 = s && (s.go ?? s.a0); return s ? a0 + (s.a1 - a0) * .02 : el.offsetTop;
   };
   // press Pick, Crop or Color (in the list or in the program): the page travels to that moment of the edit
@@ -365,13 +368,13 @@ async function run() {
   const aboutIn = $('.about-in');
   let heroOff = false;
   const slideEase = q => q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // smooth start and end
-  const placeSlot = (sl, sx = 0) => { sl.back.style.transform = sl.front.style.transform = sx ? `translate3d(${sx.toFixed(1)}px,0,0)` : ''; };
-  const show = (sl, on, z) => { sl.back.style.visibility = sl.front.style.visibility = on ? 'visible' : 'hidden'; sl.back.style.zIndex = sl.front.style.zIndex = z; };
+  const placeSlot = (sl, sx = 0) => { sl.back.style.transform = sl.front.style.transform = sl.top.style.transform = sx ? `translate3d(${sx.toFixed(1)}px,0,0)` : ''; };
+  const show = (sl, on, z) => { sl.back.style.visibility = sl.front.style.visibility = sl.top.style.visibility = on ? 'visible' : 'hidden'; sl.back.style.zIndex = sl.front.style.zIndex = sl.top.style.zIndex = z; };
   // test hook (screenshots): hold photo i, or a change from it at fraction q in direction dir
   let heroHold = false;
   const heroTest = async (i, q = -1, dir = 1) => {
     heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front], n = HERO[(i + 1) % HERO.length];
-    await heroLoad(HERO[i]); await heroLoad(n); heroDraw(cur, HERO[i]); heroDraw(nxt, n); show(cur, true, 1); cur.front.style.clipPath = '';
+    await heroLoad(HERO[i]); await heroLoad(n); heroDraw(cur, HERO[i]); heroDraw(nxt, n); show(cur, true, 1); cur.front.style.clipPath = cur.top.style.clipPath = '';
     if (q >= 0) { show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
   };
   function hero(dt, active) {
@@ -390,9 +393,9 @@ async function run() {
       slide += dt * 1000 / CONFIG.heroSlide; const q = clamp(slide), s = slideEase(q), xin = -slideDir * W * (1 - s), xout = slideDir * W * s * .72;
       placeSlot(nxt, xin); placeSlot(cur, xout);
       // the old player is cut where the new photo already covers his photo
-      const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
+      const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = cur.top.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
       if (q >= 1) {
-        show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt); placeSlot(cur); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
+        show(cur, false, 1); cur.front.style.clipPath = cur.top.style.clipPath = ''; placeSlot(nxt); placeSlot(cur); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
         heroClock = 0; slide = -1; slideDir = -slideDir; heroNext(heroAt + 1);
       }
     }
@@ -411,7 +414,7 @@ async function run() {
 
     // hero: runs while any of it is on screen; the ribbon then comes up over it
     const heroVis = y < secs.top.h;
-    if (heroVis || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = heroVis ? '' : 0; heroOff = !heroVis; hero(dt, heroVis); }
+    if (heroVis || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = heroTop.style.opacity = heroVis ? '' : 0; heroOff = !heroVis; hero(dt, heroVis); }
     const rbTop = secs.rb.top - y, rbBottom = rbTop + secs.rb.h, rbOn = rbTop < H && rbBottom >= H;   // the ribbon comes in or fills the screen
     // the logo: two copies, cut exactly where the white page passes under it. The bar: away on the way down, back on the way up
     const cut = clamp((rbTop - brandY) / brandH); if (cut !== brandCut) { brandCut = cut; bDark.style.clipPath = `inset(${(cut * 100).toFixed(1)}% 0 0 0)`; bLight.style.clipPath = `inset(0 0 ${((1 - cut) * 100).toFixed(1)}% 0)`; }
@@ -419,7 +422,7 @@ async function run() {
      up = dy < 0 ? Math.min(0, up) + dy : dy > 0 ? Math.max(0, up) + dy : up; const want = y < H * .9 ? false : up < -24 ? true : up > 8 ? false : pillOn; if (want !== pillOn) { pillOn = want; pill.classList.toggle('on', want); }
     const lifted = y - (secs.about.top + secs.about.h - H);   // px of footer showing
     if (lifted > H * (isStack() ? .7 : .74) !== ctaLight) { ctaLight = !ctaLight; cta.classList.toggle('light', ctaLight); }
-    setNav(lifted > 40 ? 'contact' : rbOn ? ((short.rb ? rbTop < -H * .5 : rbBottom < H * 2.2) ? 'work' : null) : short.ab ? (y > secs.about.top - H * .5 ? 'about' : 'editing') : owner[st.p > .5 ? st.b : st.a] || null);
+    setNav(lifted > 40 ? 'contact' : rbOn ? ((short.rb ? rbTop < -H * 1.5 : rbBottom < H * 2.2) ? 'work' : null) : short.ab ? (y > secs.about.top - H * .5 ? 'about' : 'editing') : owner[st.p > .5 ? st.b : st.a] || null);
 
     // sticky stages that the canvas follows
     if (Math.abs(dy) > .3) still0 = ms; V.rbY = Math.min(0, rbBottom - H); const edTop = stageTop('editing', y);

@@ -89,7 +89,8 @@ main{position:relative;z-index:2}
 /* ---------- Hero: photo, heading, the player cut out in front of it ---------- */
 .hero-photo{position:absolute;inset:0;overflow:hidden;isolation:isolate}   /* the slides stack inside their own layer */
 .hero-back{background:var(--ground)}
-.hero-front{pointer-events:none}
+.hero-front,.hero-top{pointer-events:none}
+.hero-lift{position:absolute;display:none}   /* a part of the athlete above everything, outline included (lift in config.js) */
 .slide{position:absolute;inset:0;overflow:hidden;will-change:transform}   /* each slide shows one screen of its photo */
 .hero-img,.hero-cut{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero-photo .slide+.slide{visibility:hidden}
@@ -244,8 +245,7 @@ body.hit{cursor:pointer}
 .box{border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--ground);color:var(--ink)}
 .box::backdrop{background:var(--ground)}
 .box figure{position:absolute;inset:70px var(--pad) 76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-.box img{max-width:100%;max-height:calc(100% - 44px);min-height:0;object-fit:contain;border-radius:6px}
-.box figcaption{text-align:center;max-width:44em;color:var(--ink-soft)}
+.box img{max-width:100%;max-height:100%;min-height:0;object-fit:contain;border-radius:6px}
 .box button{position:absolute;background:none;border:0;color:var(--ink);font:500 22px/1.4 var(--text);height:44px;padding:0 6px;cursor:pointer;text-underline-offset:5px}
 .box button:hover{text-decoration:underline}
 .box-prev{left:var(--pad);bottom:18px}.box-next{right:var(--pad);bottom:18px}.box-close{right:var(--pad);top:14px}

@@ -23,12 +23,12 @@ export const photoHalf = (V, side) => V.stack ? { x0: 0, y0: 0, x1: V.W, y1: V.H
   : side === 'left' ? { x0: 0, y0: 0, x1: V.W / 2, y1: V.H } : { x0: V.W / 2, y0: 0, x1: V.W, y1: V.H };
 const mid = (V, r, z = 0) => v2.set(X(V, (r.x0 + r.x1) / 2, z), Y(V, (r.y0 + r.y1) / 2, z), z);
 
-// ---------- work: the cards wait behind the three cards of Selected work (drawn by the ribbon), ready to pour into the program ----------
+// ---------- work: the cards wait behind the four cards of Selected work (drawn by the ribbon), ready to pour into the program ----------
 const AIR = 1 / 3;
-// V.wk: the same three places as the ribbon's last frame (workCards in ribbon.js); V.rbY: how far the ribbon has scrolled away (px)
+// V.wk: the same four places as the ribbon's last frame (workCards in ribbon.js); V.rbY: how far the ribbon has scrolled away (px)
 function workStack(o, i, V) {
-  const c = V.wk, l = i % 3, n = Math.floor(i / 3);
-  toWorld(o, V, { x: V.W / 2 + (l - 1) * c.dx, y: c.y + (l - 1) * c.dy, w: c.k * .985 }, V.rbY || 0); o.p.z = -.02 - n * .004; o.q.identity();
+  const c = V.wk, l = i % 4, n = Math.floor(i / 4);
+  toWorld(o, V, { x: c.at[l].x, y: c.at[l].y, w: c.k * .985 }, V.rbY || 0); o.p.z = -.02 - n * .004; o.q.identity();
 }
 
 // ---------- editing: the contact sheet inside the program, then one frame ----------
@@ -146,7 +146,7 @@ const atLou = (V, dx = 0, dy = 0, z = 0) => { const c = mid(V, louBox(V), z); re
 const OPT = { air: AIR, leave: .24, land: .3, turn: .2, grow: .5, fan: .85 };   // fan: a page turned towards the viewer, never edge-on
 const tA = pose(), tB = pose();
 export const TRANSITIONS = {
-  // the three cards of Selected work pour into the program, like importing files
+  // the four cards of Selected work pour into the program, like importing files
   'work>editing'(i, A, B, p, t, V, out) {
     const G = V.ed; if (!G) { out.p.copy(B.p); out.q.copy(B.q); out.s = B.s; out.m = 1; out.bend = 0; return; }
     const vx = X(V, G.viewer.x + G.viewer.w / 2), vy = Y(V, G.viewer.y + G.viewer.h / 2 + (V.edY || 0)), T = timing(i, N, .42), u = clamp((p * 1.02 - T.start) / T.dur), m = smooth(0, 1, u), q = 1 - m;

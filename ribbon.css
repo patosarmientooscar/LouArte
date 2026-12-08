@@ -1,11 +1,12 @@
 *{box-sizing:border-box}html,body{margin:0}
 .ribbon{height:815vh}   /* SET.total in ribbon.js, plus one screen: the page has its full length before the 3D part wakes */
-.rb-work{display:none}
-/* already seen: "You play" and "Selected work" are two normal screens (main.js, shorten) */
+.rb-work,.rb-line{display:none}
+/* already seen: "You play", "We are built for big games" and "Selected work" are three normal screens (main.js, shorten) */
 .ribbon.short{height:auto}.short .rb-stage{position:relative}.short .rb-work{display:block;position:relative;height:100vh;height:100svh}
+.short .rb-line{display:block;position:relative;height:100vh;height:100svh;overflow:hidden}.rb-line canvas{display:block;width:100%;height:100%}
 .rb-work .rb-title,.rb-work .rb-tag{visibility:visible}
-.rb-work .rb-tag img{position:absolute;z-index:-1;left:0;bottom:calc(100% + 24px);width:var(--cw);height:calc(var(--cw)*1.25);max-width:none;border-radius:calc(var(--cw)*.05)}
-/* the only movement left: the three cards rise a little as they come in */
+.rb-work .rb-tag img{position:absolute;z-index:-1;left:0;bottom:calc(100% + var(--tg,24px));width:var(--cw);height:calc(var(--cw)*1.25);max-width:none;border-radius:calc(var(--cw)*.05)}
+/* the only movement left: the four cards rise a little as they come in */
 .rb-work .rb-in{opacity:0;transform:translate3d(0,34px,0);transition:opacity .4s,transform .45s cubic-bezier(.22,.8,.16,1);transition-delay:calc(var(--i)*55ms)}
 .rb-work.in .rb-in{opacity:1;transform:none}.rb-work.now .rb-in{transition:none}
 .rb-gl{opacity:0}.rb-gl.up{opacity:1;transition:opacity .5s}
@@ -35,7 +36,7 @@
 .rb-tag{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font-family:inherit;font-size:clamp(22px,1.9vw,32px);font-weight:600;line-height:1}
 /* the card above the word is part of the button, and its frame gives it depth: a fine black edge, light on the top side,
    the thickness of a mounted print underneath, and a soft shadow that falls away from the light */
-.rb-tag::before{content:"";position:absolute;left:0;bottom:calc(100% + 24px);width:var(--cw);height:calc(var(--cw)*1.25);border-radius:calc(var(--cw)*.05);transition:box-shadow .5s cubic-bezier(.22,.8,.16,1);
+.rb-tag::before{content:"";position:absolute;left:0;bottom:calc(100% + var(--tg,24px));width:var(--cw);height:calc(var(--cw)*1.25);border-radius:calc(var(--cw)*.05);transition:box-shadow .5s cubic-bezier(.22,.8,.16,1);
   box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.9),inset 0 2.5px 1px rgba(255,255,255,.5),0 2px 0 #26262a,0 4px 0 #101012,0 10px 14px -4px rgba(10,12,20,.38),0 34px 46px -16px rgba(10,12,20,.46),0 60px 90px -20px rgba(10,12,20,.22)}
 .rb-tag:hover::before,.rb-tag:focus-visible::before{box-shadow:inset 0 0 0 2.5px #d9a21b,inset 0 3.5px 1px rgba(255,255,255,.5),0 2px 0 #26262a,0 5px 0 #101012,0 16px 20px -4px rgba(10,12,20,.42),0 46px 60px -16px rgba(10,12,20,.52),0 80px 110px -20px rgba(10,12,20,.28)}
 .rb-tag::after{content:"";position:absolute;left:0;bottom:-6px;width:100%;height:2px;background:currentColor;transform:scaleX(0);transform-origin:0 50%;transition:transform .35s cubic-bezier(.22,.8,.16,1)}
@@ -44,7 +45,7 @@
   .rb-steps{left:22px;right:22px;top:50%;bottom:0;padding:0 0 20px;justify-content:space-between}.rb-text h2{font-size:min(12.4vw,6.6svh)}
   .rb-lead{font-size:21px;margin:.4em 0 0}.rb-list{margin:12px 0 0;gap:6px;font-size:18px}.rb-list li{grid-template-columns:4.2em 1fr}
   .rb-trust{position:static;margin-top:10px;gap:14px;font-size:16.5px}.rb-trust img{height:66px}
-  .rb-title{top:12px}.rb-stroke{width:170px;margin-top:0}.rb-title h2{font-size:40px}.rb-tag{font-size:23px}.rb-tag::before,.rb-work .rb-tag img{left:auto;right:calc(100% + 14px);bottom:calc(50% - var(--cw)*.625)}
+  .rb-title{top:12px}.rb-stroke{width:170px;margin-top:0}.rb-title h2{font-size:40px}.rb-tag{font-size:23px}
 }
 .rb-still{height:auto}.rb-still .rb-stage{position:relative;height:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:center}
 .rb-still .rb-gl{display:none}.rb-still .rb-trust{position:static;margin-top:40px}.rb-still .rb-text,.rb-still .rb-title{position:static;transform:none;visibility:visible;padding:8%}.rb-still .rb-vh{position:static;width:auto;height:auto;clip-path:none;padding:8%}.rb-still .rb-tag{display:none}
