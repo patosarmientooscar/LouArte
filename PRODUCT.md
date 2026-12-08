@@ -8,7 +8,7 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Shoots the game and edits the photos himself. Looks for emotion and the details that go unnoticed.
 
 ## The site's job
-- He must look like someone worth hiring for a game. One action: book him (contact form, email, Instagram, TikTok).
+- He must look like someone worth hiring for a game. One action: book him (email, Instagram, TikTok).
 - Mode: Experience (a portfolio; the photos lead, the interface recedes).
 - English. Photos only, no video.
 
@@ -18,7 +18,7 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Nothing else: no invented clients, numbers, awards or quotes.
 
 ## Visual constraints from the brief
-- Black #000 and white #fff only; other colour comes from the photos and the paint. Every colour a CSS variable.
+- Black #000 and white #fff only; other colour comes from the photos. Every colour a CSS variable.
 - Anton (one weight, capitals, never fake bold) for the logo and headings; Sofia Sans Extra Condensed for lighter titles (600) and all text (400-500), 22-24 px on desktop, 20 on a phone. Not Inter, Roboto or Arial.
 - Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; at most about two letters hidden.
 - "How we work" is the ribbon sequence (ring, ribbon, wall with the presentation and Ideate / Create / Deliver, carousel with "We are built for big games", river, three streams, three cards under "Selected work"). It replaces the floor, the deck and the earlier How we work. The signature section is gone.
@@ -26,4 +26,5 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - About is white and small: text on the left, a framed portrait on the right; the silhouette made of photos turns straight into his picture.
 - Sentence case in text; headings set in capitals by the font styling. No labels above headings, no other numbered sections, no arrows in buttons, no emoji.
 - Navigation: a solid white bar, full width, 84 px (64 on a phone), no shadow or rounding; LouArte on the left at a fixed size.
-- Paint only behind the Contact heading: #0a5bd3, #f2601d, #ffb81c.
+- Footer: almost black (#161617), LOUARTE in lighter grey edge to edge, under it Lourenço Fernandes and his email on the left, Instagram, TikTok and email icons on the right. Nothing else. It is always there; the white page lifts off it. No form, no paint.
+- A black rectangle saying Contact stays on the right edge of the screen and opens an email.

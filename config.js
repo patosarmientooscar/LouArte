@@ -5,8 +5,6 @@ export const CONFIG = {
   instagram: 'https://www.instagram.com/bylouarte/',
   tiktok: 'https://www.tiktok.com/@bylouarte',
   gallery: 'https://louarte.pixieset.com/lourencossportsphotographyportfolio/',
-  // Address of the form service (Formspree, Basin...). Empty: the button opens an email with the fields filled in.
-  formService: '',
   // false = preview photos in photos/. true = large photos in photos/full/ (run tools/get-photos first);
   // the cards then use the mid-size copies in photos/card/, made from the large ones without the gallery stamp.
   hd: true,

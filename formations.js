@@ -8,7 +8,7 @@ export { clamp, smooth };
 export const N = 48;                 // the cards that travel the whole page
 export const MAXP = 528;             // instances, counting the small pieces Lourenço is built from
 export const VH = 2 * 10 * Math.tan(35 * Math.PI / 360);
-const TAU = Math.PI * 2, TURN = TAU / 60;   // a ring turns once a minute (basketball, contact)
+const TAU = Math.PI * 2;
 const e = new Euler(), q1 = new Quaternion(), q2 = new Quaternion(), v = new Vector3(), v2 = new Vector3();
 export const hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 const mod = (a, n) => ((a % n) + n) % n;
@@ -148,21 +148,10 @@ export function about(o, i, L, t, V) {
   o.sq = close; o.lou = 1; o.clip = 1;
 }
 
-// ---------- contact: a slow, distant ring behind the heading ----------
-export function far(o, i, t, V) {
-  const m = V.stack, th = i / N * TAU + t * TURN * .9;
-  const r = m ? 2.6 : 4.2, T = q2.setFromEuler(e.set(.42, 0, -.08));
-  v.set(Math.cos(th) * r, 0, Math.sin(th) * r).applyQuaternion(T);
-  // centred on the top edge of the heading (V.ctY, px): the upper arc turns in the black above it, the rest hides behind the words, never the form
-  o.p.set(v.x, v.y + Y(V, (V.ctY ?? V.H * .5) - 10, -7.5), v.z - 7.5);
-  q1.setFromEuler(e.set(0, Math.PI / 2 - th, 0)); o.q.copy(T).multiply(q1); o.s = m ? .6 : .82; o.dim = .45;
-}
-
 export const FORMATIONS = {
   work(o, i, L, t, V) { workStack(o, i, V); },
   editing(o, i, L, t, V) { editing(o, i, L, t, V); },
   about(o, i, L, t, V) { about(o, i, L, t, V); },
-  contact(o, i, L, t, V) { far(o, i, t, V); },
 };
 
 // ---------- transitions: every one is stream(), one line of cards on one shared path ----------
@@ -201,12 +190,4 @@ export const TRANSITIONS = {
       return [[vx, vy, .4], [vx + 1.5, vy + 1.2, 2.2], [b[0] - .6, b[1] + 1.2, 1.6], b]; });
     stream(out, k, N, A, B, path, p, { ...OPT, leave: .26, land: .5, grow: .2, mid: 1.7 });   // thumbnails grow to full cards in the air
   },
-  // the portrait opens into cards again; they leave in line and form the distant ring
-  'about>contact'(i, A, B, p, t, V, out) {
-    const path = pathOf('a>c', V, V => { const a = atLou(V, 0, 0, .2), b = new Vector3(); far(tB, 0, 0, V); b.copy(tB.p);
-      return [a, [a[0] - .8, a[1] + 1.2, 2], [b.x + 2.4, b.y + .8, -3], [b.x + .6, b.y, b.z + 1.5]]; });
-    stream(out, i, N, A, B, path, AC.P(p), { ...OPT, air: AC.air, leave: .3, land: .45 });
-  },
 };
-// about>contact: the portrait breaks up quickly so it is gone before the contact heading arrives
-export const AC = { air: .45, P: p => clamp((p - .04) / .66), leaveAt: i => .04 + .66 * timing(i, N, .45).start };

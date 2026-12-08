@@ -16,19 +16,17 @@
   --paper:#fff;            /* the light text halves and the navigation bar */
   --paper-ink:#000;
   --paper-soft:#3b3b3b;
+  --foot:#161617;          /* footer: almost black */
+  --foot-mark-ink:#8d8d92;
+  --foot-ink:#e4e4e6;
   --light:#fff;         /* the ground of How we work, Editing and About (the shader's uPaper in cards.js is the same) */
   --light-ink:#111;
   --light-soft:#4a4a4e;
   --light-dim:#77777d;
   --button:#fff;
   --button-ink:#000;
-  --error:#ff9d92;
   --focus:#fff;
   --app:#f5f5f6; --app-2:#f5f5f6; --app-3:#e9e9ec; --app-line:#e8e8eb; --app-ink:#222; --app-dim:#8b8b92; --app-hot:#111;
-  /* paint, used only by the paint strokes (set in main.js) */
-  --paint-football:#0a5bd3;  --paint-football-2:#fff;
-  --paint-basketball:#f2601d; --paint-basketball-2:#a8380a;
-  --paint-volleyball:#ffb81c; --paint-volleyball-2:#1f3fae;
 }
 :root{
   --display:Anton,"Arial Narrow",sans-serif;          /* swap the heading font here: one line */
@@ -183,34 +181,27 @@ p{text-wrap:pretty}   /* no single word left alone on the last line */
 .about-in p+p{margin-top:.75em}
 .lou{display:none}
 
-/* ---------- Contact ---------- */
-.contact{position:relative;min-height:100svh;padding:calc(var(--bar) + clamp(32px,7vh,90px)) var(--pad) var(--pad)}
-.contact-in{position:relative}
-.contact-h{font-size:var(--contact-h,9vw);letter-spacing:0;line-height:.9}
-.contact-h span{display:block;width:max-content;white-space:nowrap}
-.contact-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(32px,6vw,110px);margin-top:clamp(48px,9vh,110px);align-items:start}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:26px 28px}
-.field{display:flex;flex-direction:column;gap:8px}
-.field-wide,.send{grid-column:1/-1}
-.field label{font-size:21px;font-weight:600}
-.field input,.field select,.field textarea{width:100%;padding:12px 0 10px;border:0;border-bottom:1.5px solid rgba(255,255,255,.6);border-radius:0;background:transparent;color:var(--ink);font:400 23px/1.36 var(--text);transition:border-color .2s}
-.field select{appearance:none;background:linear-gradient(45deg,transparent 50%,#fff 50%) right 6px center/7px 7px no-repeat,linear-gradient(-45deg,transparent 50%,#fff 50%) right 0 center/7px 7px no-repeat;padding-right:24px}
-.field select option{background:#111;color:#fff}
-.field textarea{resize:vertical;min-height:110px}
-.field input::placeholder,.field textarea::placeholder{color:rgba(255,255,255,.5)}
-.field input:hover,.field select:hover,.field textarea:hover{border-bottom-color:#fff}
-.field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible{outline:none;border-bottom-color:#fff;box-shadow:0 2px 0 #fff}
-.field [aria-invalid=true]{border-bottom-color:var(--error)}
-.field input[type=date]{color-scheme:dark}
-.err{min-height:1.3em;font-size:20px;color:var(--error)}
-.send{display:flex;align-items:center;flex-wrap:wrap;gap:16px 24px}
-.status{font-size:21px;max-width:40em}
-.reach-list{list-style:none;padding:0;display:grid;gap:18px}
-.reach-list span{display:block;font-size:20px;color:var(--ink-soft)}
-.reach-list a{font-size:26px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;word-break:break-word}
-.reach-list a:hover{text-decoration-thickness:2px}
-.foot{margin-top:clamp(72px,14vh,160px);padding-top:22px;border-top:1px solid rgba(255,255,255,.22);font-size:20px;color:var(--ink-soft)}
-.foot a{color:var(--ink)}
+/* ---------- Footer: it stays still under the page, and the end of the page lifts off it ---------- */
+:root{
+  --foot-mark:min((100vw - 2*var(--pad))/3.09,68vh);          /* LOUARTE is 3.09 times as wide as its font size: edge to edge */
+  --foot-h:calc(var(--foot-mark)*.86 + clamp(150px,21vh,210px));
+}
+body{padding-bottom:var(--foot-h)}                            /* the empty stretch that lifts the page */
+.foot{position:fixed;z-index:0;left:0;right:0;bottom:0;height:var(--foot-h);padding:clamp(28px,4.4vh,44px) var(--pad);display:flex;flex-direction:column;justify-content:space-between;background:var(--foot);color:var(--foot-ink)}
+.foot-mark{height:calc(var(--foot-mark)*.86);font:400 var(--foot-mark)/.86 var(--display);text-transform:uppercase;white-space:nowrap;margin-left:-.037em;color:var(--foot-mark-ink);user-select:none}
+.foot-row{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.foot-who{font-size:23px;line-height:1.3}
+.foot-who a{color:var(--foot-mark-ink);text-decoration:none;transition:color .25s}
+.foot-icons{display:flex;gap:6px;margin:0 -11px -9px 0}
+.foot-icons a{display:grid;place-items:center;width:46px;height:46px;color:var(--foot-mark-ink);transition:color .25s}
+.foot-who a:hover,.foot-icons a:hover{color:#fff}
+.foot-icons svg{width:24px;height:24px;fill:currentColor}.foot-icons .line{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+
+/* ---------- Contact, always on the right edge ---------- */
+.cta{position:fixed;z-index:20;right:0;top:26%;   /* clear of the hero heading and of the footer's name */
+  transform:translateY(-50%);writing-mode:vertical-rl;padding:24px 11px;background:#000;color:#fff;font:600 22px/1 var(--text);letter-spacing:.01em;text-decoration:none;transition:padding .35s var(--ease),background-color .3s,color .3s}
+.cta:hover{padding-right:20px}
+.cta.light{background:#fff;color:#000}
 
 /* ---------- Canvas, viewer, loader ---------- */
 #gl{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
@@ -257,12 +248,8 @@ body.hit{cursor:pointer}
   .steps{left:22px;right:22px;top:calc(var(--bar) + 40svh + 38px);transform:none;gap:16px}
   .steps li{max-width:none;display:grid;grid-template-columns:52px 1fr;column-gap:6px;align-items:center}.num{justify-self:start}
   .steps h3{margin:0;font-size:32px}.steps p{grid-column:2;margin-top:2px;font-size:19px}
-  .contact-grid,.form{grid-template-columns:1fr}
-  .field label{font-size:20px}
-  .field input,.field select,.field textarea{font-size:21px}
-  .err,.status,.foot{font-size:19px}
-  .reach-list a{font-size:23px}
-  .contact-h{max-width:none}
+  .foot-who{font-size:19px}.foot-icons{gap:0}.foot-icons a{width:44px}
+  .cta{top:30%;padding:16px 7px;font-size:19px}.cta:hover{padding-right:7px}
 }
 
 /* ---------- Still version: reduced motion, or no WebGL2 ---------- */
@@ -282,3 +269,4 @@ body.hit{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,220px),1fr));gap:10px;margin-top:28px}
 .grid button{border:0;padding:0;background:none;cursor:pointer}.grid img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:.01ms!important}}   /* 0s, not .01ms: a tiny transition on every property would make measured sizes lag */
+.still body{padding-bottom:0}.still .foot{position:relative}

@@ -1,8 +1,7 @@
-// One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass, then the paint.
+// One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass.
 import * as THREE from './vendor/three.module.min.js';
-import { N, MAXP, LOU, louBox, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, AC } from './formations.js';
+import { N, MAXP, LOU, louBox, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles } from './formations.js';
 import { streamArc } from './stream.js';
-import { Paint } from './paint.js';
 
 // Rounded 4:5 card as real geometry, so edges stay clean when it turns and bends
 function cardGeometry(R = .055, C = 4, Mx = 10) {
@@ -116,7 +115,6 @@ export class Cards {
       uniforms: { uT: { value: this.rt.texture }, uRes: { value: new THREE.Vector2() }, uV: { value: 0 }, uBase: { value: small ? .04 : .055 } } });
     this.lens.blending = THREE.NoBlending;
     this.post = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens); q.frustumCulled = false; this.post.add(q); this.ortho = new THREE.Camera();
-    this.paint = new Paint(r, small);
     this.P = Array.from({ length: MAXP }, () => ({ a: pose(), b: pose(), m: new THREE.Matrix4(), hov: 0, layer: 0, s: 0, mm: 0, pos: new THREE.Vector3(), q: new THREE.Quaternion() }));
     this.mx = 0; this.my = 0; this.vel = 0; this.hover = -1; this.V = { w: 11, W: 1, H: 1, u: .01, stack: false, line: Array.from({ length: N }, (_, i) => i) };
     this._e = new THREE.Vector3(); this._s = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._ax = new THREE.Vector3(); this._m = new THREE.Matrix4();
@@ -162,7 +160,7 @@ export class Cards {
     if (this.mask) this.V.tiles = tiles(this.V, this.mask);
   }
 
-  // st: { a, b, p, La, Lb, cut, edit:{rot, zoom, grade, lens}, paint }
+  // st: { a, b, p, La, Lb, cut, edit:{rot, zoom, grade, lens} }
   frame(st, t, dt, layers) {
     const { V } = this, { a, b, p, La, Lb } = st, e = this._e, s = this._s, q = this._q, n = this._ax;
     const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, m: 0, bend: 0 };
@@ -193,9 +191,6 @@ export class Cards {
           FORMATIONS.about(B, i, Lb, t, V); const g = smooth(.62, 1, par.mm) * (T.fig ? 1 : 0);
           e.copy(par.pos).lerp(B.p, g); q.copy(par.q).slerp(B.q, g); sc = g > 0 ? B.s * (.5 + .5 * g) : 0; e.z += Math.sin(g * Math.PI) * .25;
           A.sq = 0; A.lou = B.lou; A.clip = B.clip; A.dim = 0;
-        } else {
-          FORMATIONS.about(A, i, 1, t, V); const pk = AC.leaveAt(T.parent), g = smooth(Math.max(0, pk - .12), pk, p);
-          e.copy(A.p).lerp(par.pos, g); q.copy(A.q); sc = A.s * (1 - g);
         }
         dim = 0; sq = A.sq; lou = A.lou; clip = A.clip; mark = 0;
       }
@@ -224,7 +219,7 @@ export class Cards {
     for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { x.needsUpdate = true; x.addUpdateRange?.(0, count * 4); }
     // the edit
     const E = st.edit; if (E) { this.U.uEditRot.value = E.rot; this.U.uEditGrade.value = E.grade; this.U.uLens.value.set(E.lens[0], E.lens[1], E.lens[2]); }
-    this.U.uWave.value = st.wave ?? 0; this.U.uLight.value = b === 'contact' ? 1 - smooth(.25, .8, p) : a === 'contact' ? 0 : 1; this.U.uCam.value.set(LOU.cam[0] / LOU.w, 1 - LOU.cam[1] / LOU.h); this.U.uAsp.value = LOU.w / LOU.h;
+    this.U.uWave.value = st.wave ?? 0; this.U.uLight.value = 1; this.U.uCam.value.set(LOU.cam[0] / LOU.w, 1 - LOU.cam[1] / LOU.h); this.U.uAsp.value = LOU.w / LOU.h;
     { const F = louBox(V), o = V.abY || 0, dp = this.dpr; this.U.uFrame.value.set(F.x0 * dp, (F.y0 + o) * dp, F.x1 * dp, (F.y1 + o) * dp); }
     // the cut: the text half of a split section, in device px
     const C = st.cut, d = this.dpr; if (C) this.U.uCut.value.set(C.x0 * d, C.y0 * d, C.x1 * d, C.y1 * d); else this.U.uCut.value.set(-1, -1, -1, -1);
@@ -237,7 +232,6 @@ export class Cards {
     this.lens.uniforms.uBase.value = (this.small ? .04 : .055) * (1 - calm);
     this.lens.uniforms.uV.value = Math.min(.26, Math.abs(this.vel) * .1);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);
-    this.paint.render();
   }
 
   pick(nx, ny) {

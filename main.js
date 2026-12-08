@@ -16,50 +16,6 @@ const isStack = () => innerWidth <= 820;
 // the two families, read from style.css (--display, --text) so the heading font changes in one place
 const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(), TEXT = () => getComputedStyle(root).getPropertyValue('--text').trim();
 
-/* ---------- contact: other ways to reach him, and the form ---------- */
-$('.year').textContent = new Date().getFullYear();
-for (const [label, href, text] of [['Email', CONFIG.email && 'mailto:' + CONFIG.email, CONFIG.email], ['Instagram', CONFIG.instagram, '@bylouarte'], ['TikTok', CONFIG.tiktok, '@bylouarte'], ['Every photo', CONFIG.gallery, 'The full gallery']].filter(l => l[1])) {
-  const li = document.createElement('li'), s = document.createElement('span'), a = document.createElement('a');
-  s.textContent = label; a.href = href; a.textContent = text; if (!href.startsWith('mailto')) { a.target = '_blank'; a.rel = 'noopener'; }
-  li.append(s, a); $('.reach-list').append(li);
-}
-const form = $('.form'), status = $('.status');
-const CHECK = {
-  name: v => v.trim() ? '' : 'Tell Lourenço your name.',
-  email: v => !v.trim() ? 'Add your email so he can reply.' : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'That email looks incomplete. Check the @ and the ending, like name@mail.com.',
-  sport: v => v ? '' : 'Choose the sport.',
-  date: v => { if (!v) return 'Add the date of the game.'; const d = new Date(v + 'T23:59'); return d < new Date() ? 'That date has passed. Pick the date of the next game.' : ''; },
-  message: v => v.trim().length >= 4 ? '' : 'Add a few words about the game: where it is and what you need.',
-};
-const errId = { name: 'e-name', email: 'e-email', sport: 'e-sport', date: 'e-date', message: 'e-msg' };
-let tried = false;
-function check(el) {
-  const msg = CHECK[el.name](el.value), err = document.getElementById(errId[el.name]);
-  err.textContent = msg; el.setAttribute('aria-invalid', msg ? 'true' : 'false');
-  if (msg) el.setAttribute('aria-describedby', errId[el.name]); else el.removeAttribute('aria-describedby');
-  return !msg;
-}
-for (const el of form.elements) if (CHECK[el.name]) { el.addEventListener('blur', () => tried && check(el)); el.addEventListener('input', () => tried && el.getAttribute('aria-invalid') === 'true' && check(el)); }
-form.addEventListener('submit', async e => {
-  e.preventDefault(); tried = true; status.textContent = '';
-  const fields = [...form.elements].filter(el => CHECK[el.name]), bad = fields.filter(el => !check(el));
-  if (bad.length) { bad[0].focus(); status.textContent = bad.length === 1 ? 'One field needs a look.' : `${bad.length} fields need a look.`; return; }
-  const d = Object.fromEntries(fields.map(el => [el.name, el.value.trim()]));
-  const mail = () => {
-    const body = `Hi Lourenço,\n\n${d.message}\n\nSport: ${d.sport}\nDate of the game: ${d.date}\n\n${d.name}\n${d.email}`;
-    location.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent(`${d.sport} game on ${d.date}`)}&body=${encodeURIComponent(body)}`;
-  };
-  if (!CONFIG.formService) { mail(); status.textContent = 'Your email app should open with everything filled in. Press send there to reach Lourenço.'; return; }
-  const btn = $('.btn-send'); btn.disabled = true; status.textContent = 'Sending…';
-  try {
-    const r = await fetch(CONFIG.formService, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(d) });
-    if (!r.ok) throw new Error(r.status);
-    status.textContent = 'Sent. Lourenço will reply to ' + d.email + '.'; form.reset(); tried = false;
-  } catch {
-    status.innerHTML = ''; status.append('That did not go through, so nothing was sent. ');
-    const a = document.createElement('a'); a.href = '#'; a.textContent = 'Open it in your email app instead'; a.onclick = ev => { ev.preventDefault(); mail(); }; status.append(a, '.');
-  } finally { btn.disabled = false; }
-});
 
 /* ---------- photo viewer ---------- */
 const box = $('.box'), bi = $('img', box); let list = [], at = 0;
@@ -105,11 +61,6 @@ function fitType() {
   for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
     const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top + fa - capH - bh, r.right, r.top + fa - bh]); } }
   HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear();
-  let lo, hi;
-  // the contact heading: very big, two lines
-  const ch = $('.contact-h'); lo = 30; hi = 300;
-  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ch.style.fontSize = m + 'px'; if (Math.max(...[...ch.children].map(c => c.offsetWidth)) <= W - 2 * pad + 1) lo = m; else hi = m; }
-  ch.style.fontSize = lo + 'px';
 }
 
 /* ---------- hero: photo, heading, the player in front ---------- */
@@ -208,7 +159,6 @@ async function run() {
   const heroIds = new Set(HERO.map(h => h.id)), pool = [];
   for (let j = 0; j < 16; j++) for (const s of ['football', 'basketball', 'volleyball']) { const p = PHOTOS[s][j]; if (p && !heroIds.has(p.id)) pool.push(p); }
   const mixed = fill(i => idx[i < HERO.length ? HERO[i].id : pool[(i - HERO.length) % pool.length].id]);
-  L.contact = mixed;
   // behind each of the three cards wait photos of its sport; the first one of each pile is the card you see
   const SP = ['football', 'basketball', 'volleyball'], TOP = ['37', '57', '09']; L.work = fill(i => i < 3 ? idx[TOP[i]] : idx[PHOTOS[SP[i % 3]][Math.floor(i / 3) % PHOTOS[SP[i % 3]].length].id]);
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
@@ -310,8 +260,7 @@ async function run() {
     // the light ground under Editing and About (the canvas draws on top of it)
     const gr = $('.ground'); gr.style.top = secs.editing.top + 'px'; gr.style.height = secs.about.top + secs.about.h - secs.editing.top + 'px';
     const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
-    const ch = $('.contact-h'); secs.contactH = { off: ch.getBoundingClientRect().top + scrollY - secs.contact.top, h: ch.offsetHeight };
-    maxY = document.documentElement.scrollHeight - H; drawContactText(); heroReady.then(warmHero);
+    maxY = document.documentElement.scrollHeight - H; heroReady.then(warmHero);
   }
   function stateAt(y) {
     for (let k = 0; k < stops.length; k++) {
@@ -322,21 +271,6 @@ async function run() {
   }
   // where a sticky stage is in the viewport
   const stageTop = (id, y) => { const s = secs[id]; return s.top - y > 0 ? s.top - y : Math.min(0, s.top + s.h - H - y); };
-  // the contact heading's letters, cut out of its paint
-  const ctText = document.createElement('canvas');
-  function drawContactText() {
-    const ch = $('.contact-h'), r = ch.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.5), fs = parseFloat(getComputedStyle(ch).fontSize), padY = fs * .5;
-    ctText.width = Math.round(W * d); ctText.height = Math.round((r.height + padY * 2) * d);
-    const x = ctText.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, r.height + padY * 2);
-    x.fillStyle = x.strokeStyle = '#fff'; x.lineJoin = 'round'; x.font = `400 ${fs}px ${DISPLAY()}`;
-    const lh = parseFloat(getComputedStyle(ch).lineHeight), mt = x.measureText('GOT'), base = (lh - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent;
-    for (const sp of $$('span', ch)) { // one line per span
-      const q = sp.getBoundingClientRect(), t = sp.textContent.toUpperCase(), sx = q.width / x.measureText(t).width;
-      x.save(); x.translate(q.left, q.top - r.top + padY); x.scale(sx, 1); x.lineWidth = 12 / sx; x.strokeText(t, 0, base); x.fillText(t, 0, base); x.restore();
-    }
-    secs.ctPad = padY; if (ctTex) ctTex.needsUpdate = true;
-  }
-
   lenis = new Lenis({ lerp: .07, wheelMultiplier: .75, touchMultiplier: 1, syncTouch: false, autoRaf: false });
   const target = id => {
     if (!id || id === 'top') return 0; if (id === 'contact') return maxY;
@@ -348,8 +282,11 @@ async function run() {
   // the three cards open their sport
   for (const t of $$('.rb-tag')) t.addEventListener('click', () => open({ ...PHOTOS[t.dataset.sport][0], sport: t.dataset.sport }));
 
+  // the footer is under the page: reaching it with the keyboard lifts the page
+  $('.foot').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) goto('contact'); });
+
   /* nav: the section you are in */
-  const navLinks = $$('.links a'), owner = { work: null, editing: 'editing', about: 'about', contact: 'contact' };
+  const navLinks = $$('.links a'), owner = { work: null, editing: 'editing', about: 'about' };
   let navOn = null;
   const setNav = id => { if (id === navOn) return; navOn = id; for (const l of navLinks) l.hash === '#' + id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); };
 
@@ -397,7 +334,7 @@ async function run() {
   }
 
   /* ---------- one loop ---------- */
-  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, paintKey = '', over = null;
+  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, over = null, ctaLight = false; const cta = $('.cta');
   function tick(ms) {
     requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
@@ -410,23 +347,17 @@ async function run() {
     const heroVis = y < secs.top.h;
     if (heroVis || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = heroVis ? '' : 0; heroOff = !heroVis; hero(dt, heroVis); }
     const rbTop = secs.rb.top - y, rbBottom = rbTop + secs.rb.h, rbOn = rbTop < H && rbBottom >= H;   // the ribbon comes in or fills the screen
-    setNav(rbOn ? (rbBottom < H * 2.2 ? 'work' : null) : owner[st.p > .5 ? st.b : st.a] || null);
+    const lifted = y - (secs.about.top + secs.about.h - H);   // px of footer showing
+    if (lifted > H * (isStack() ? .7 : .74) !== ctaLight) { ctaLight = !ctaLight; cta.classList.toggle('light', ctaLight); }
+    setNav(lifted > 40 ? 'contact' : rbOn ? (rbBottom < H * 2.2 ? 'work' : null) : owner[st.p > .5 ? st.b : st.a] || null);
 
     // sticky stages that the canvas follows
     V.rbY = Math.min(0, rbBottom - H); const edTop = stageTop('editing', y);
-    V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y + secs.contactH.off;
+    V.edY = edTop; V.abY = stageTop('about', y);
     if (secs.abOver) { const A = secs.abStop, k = smooth(.05, .9, clamp((y - A.a0) / (A.a1 - A.a0))); aboutIn.style.transform = `translate3d(0,${(-secs.abOver * k).toFixed(1)}px,0)`; }
     // while the photos pour out of the three cards they fly above the page; otherwise the page's own layers are on top
     const ov = st.a === 'work' && st.p > 0; if (ov !== over) { over = ov; $('#gl').style.zIndex = ov ? 3 : ''; }
-    st.wave = st.a === 'about' ? 1.5 * smooth(ABOUT.wave[0], ABOUT.wave[1], st.La) : st.b === 'contact' || st.a === 'contact' ? 1.5 : 0;
-    if (st.a === 'about' && st.b === 'contact' || st.a === 'contact') {
-      // contact: one stroke in all three colours behind the heading
-      const top = secs.contact.top - y + secs.contactH.off - secs.ctPad, h = secs.contactH.h + secs.ctPad * 2, r = { x: 0, y: top, w: W, h }, a = h / W;
-      const rev = st.a === 'contact' ? 1 : smooth(.45, 1, st.p);
-      const stk = isStack(), pts = stk ? [[-.05, a * .3], [.55, a * .62], [.45, a * .36], [1.06, a * .72]] : [[-.04, a * .62], [.34, a * .3], [.29, a * .52], [.7, a * .22], [.64, a * .46], [1.06, a * .2]];
-      if (paintKey !== 'contact') { paintKey = 'contact'; ctTex.image = ctText; ctTex.needsUpdate = true; gl.paint.u.uText.value = ctTex; }
-      gl.paint.set(r, { w: W, h: H }, null, { pts, w: stk ? .085 : .07, reveal: rev, c1: '#0a5bd3', c2: '#f2601d' }, { tri: true, c3: '#ffb81c', text: true });
-    } else gl.paint.set(null);
+    st.wave = st.a === 'about' ? 1.5 * smooth(ABOUT.wave[0], ABOUT.wave[1], st.La) : 0;
 
     // editing
     if (st.a === 'editing' || st.b === 'editing') {
@@ -441,7 +372,6 @@ async function run() {
     gl.frame(st, flow, dt, L);
 
   }
-  const ctTex = new (gl.paint.text.constructor)(ctText); ctTex.minFilter = gl.paint.text.minFilter; ctTex.generateMipmaps = false;
   measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
   window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, V, secs: () => secs };
