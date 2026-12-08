@@ -232,7 +232,8 @@ body.hit{cursor:pointer}
   .panel{top:52%;left:0;right:0;bottom:0;width:auto}
   .panel-in{inset:var(--pad)}
   .wall-p{margin-top:16px;font-size:17px}
-  .about-in{justify-content:flex-start}
+  .about .panel{overflow:hidden}
+  .about-in{justify-content:flex-start;bottom:auto;will-change:transform}   /* taller than its half: main.js scrolls it up during the hold */
   .about-in p{font-size:15.5px;line-height:1.45}
   .about-in p+p{margin-top:.6em}
   .ed-win{left:12px;right:12px;width:auto;top:calc(var(--bar) + 10px);bottom:auto;height:50svh;grid-template-columns:1fr;grid-template-rows:38px 1fr 64px;border-radius:14px}

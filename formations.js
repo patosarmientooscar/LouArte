@@ -125,7 +125,8 @@ export function roll(o, i, t, V) {
 const wheelQ = new Quaternion();
 export function wheels(o, i, t, V) {
   const m = V.stack, outer = i < 28, n = outer ? 28 : 20, k = outer ? i : i - 28;
-  const R = outer ? (m ? 2.75 : 3.75) : (m ? 1.62 : 2.2), s = outer ? (m ? .78 : 1.08) : (m ? .58 : .8);
+  // on a phone both wheels fit the photo area, the outer one just leaving it at the sides
+  const Ro = m ? V.w * .56 : 3.75, R = outer ? Ro : Ro * (m ? .56 : .587), s = outer ? (m ? Ro * .3 : 1.08) : (m ? Ro * .22 : .8);
   const th = k / n * TAU + (outer ? 1 : -1) * t * TURN + (outer ? 0 : .25);
   const c = mid(V, photoHalf(V, 'right'));
   wheelQ.setFromEuler(e.set(.1, m ? 0 : -.3, 0));

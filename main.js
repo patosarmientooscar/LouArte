@@ -95,7 +95,7 @@ function fitType() {
   wh.style.setProperty('--wall-h', lo + 'px');
   // his name on three lines, filling the white half without pushing the text out
   const ah = $('.about-h'), ain = ah.parentElement; lo = 24; hi = 240;
-  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.setProperty('--about-h', m + 'px'); const ok = ah.scrollWidth <= ain.clientWidth + 1 && ain.scrollHeight <= ain.clientHeight + 1; if (ok) lo = m; else hi = m; }
+  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.setProperty('--about-h', m + 'px'); const ok = ah.scrollWidth <= ain.clientWidth + 1 && (st || ain.scrollHeight <= ain.clientHeight + 1); /* a phone scrolls the text instead */ if (ok) lo = m; else hi = m; }
   ah.style.setProperty('--about-h', lo + 'px');
   // the contact heading: very big, two lines
   const ch = $('.contact-h'); lo = 30; hi = 300;
@@ -207,7 +207,7 @@ async function run() {
       for (let i = 0; i < 3; i++) { const D = NM.draw[i]; cx.setTransform(d * sc[i] * D.sx, 0, 0, d * sc[i], d * NM.pad, d * ys[i]); cx.fontStretch = D.stretch; cx.font = `800 ${F}px Anybody`; cx.lineWidth = 12 / sc[i];
         cx.strokeText(names[i].textContent, 0, D.base); cx.fillText(names[i].textContent, 0, D.base); }
       // the sentence sits on black too
-      for (let i = 0; i < 3; i++) { if (w[i] < .3) continue; const S = NM.sent[i]; cx.setTransform(d, 0, 0, d, d * NM.pad, d * (ys[i] + nh * sc[i] + 18)); cx.font = S.font; cx.fontStretch = 'normal'; cx.lineWidth = 14;
+      for (let i = 0; i < 3; i++) { if (w[i] < .7) continue; const S = NM.sent[i]; cx.setTransform(d, 0, 0, d, d * NM.pad, d * (ys[i] + nh * sc[i] + 18)); cx.font = S.font; cx.fontStretch = 'normal'; cx.lineWidth = 14;
         for (const r of S.rows) { cx.strokeText(r.t, r.x, r.b); cx.fillText(r.t, r.x, r.b); } }
       gl.paint.text.needsUpdate = true;
     }
@@ -305,6 +305,7 @@ async function run() {
       secs[el.id] = { top, h };
       names.forEach((name, j) => stops.push({ name, el, a0: top + j * seg + (j ? seg * .32 : 0), a1: top + (j + 1) * seg }));
     }
+    const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
     const ch = $('.contact-h'); secs.contactH = { off: ch.getBoundingClientRect().top + scrollY - secs.contact.top, h: ch.offsetHeight };
     maxY = document.documentElement.scrollHeight - H; drawContactText();
   }
@@ -359,7 +360,7 @@ async function run() {
   const setNav = id => { if (id === navOn) return; navOn = id; for (const l of navLinks) l.hash === '#' + id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); };
 
   /* hero: shutter between photos, slow zoom, and the hand-off to card 0 */
-  const foot = $('.hero-foot'), shade = $('.hero-shade');
+  const foot = $('.hero-foot'), shade = $('.hero-shade'), aboutIn = $('.about-in');
   let front = 0, heroOff = false;
   function placeHero(img, h, age, W, H, m, R) {
     const kb = 1 + .06 * clamp(age / (CONFIG.heroEvery + 900)), A = cover(img, W, H, W < H * .85 ? h.mob : h.desk, kb);
@@ -423,6 +424,7 @@ async function run() {
     // sticky stages that the canvas follows
     const workTop = stageTop('work', y), edTop = stageTop('editing', y);
     V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y + secs.contactH.off; V.seam = secs.work.top - y;
+    if (secs.abOver) { const A = secs.abStop, k = smooth(.05, .9, clamp((y - A.a0) / (A.a1 - A.a0))); aboutIn.style.transform = `translate3d(0,${(-secs.abOver * k).toFixed(1)}px,0)`; }
     // the black half of Work cuts the cards with a hard line, and carries the paint
     const stk = isStack(), cut = workTop < H && workTop > -H ? (stk ? { x0: 0, y0: workTop + H * .52, x1: W, y1: workTop + H } : { x0: 0, y0: workTop, x1: W / 2, y1: workTop + H }) : null;
     st.cut = cutNow = cut;
