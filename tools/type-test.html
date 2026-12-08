@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LouArte type test</title>
+<!-- Compare the three display faces over a real hero photo. Open with ?f=bodoni | gilda | italiana and ?p=05 -->
+<style>
+@font-face{font-family:"Bodoni Moda";src:url(../assets/fonts/bodoni-moda.woff2) format("woff2");font-weight:400 900;font-display:block}
+@font-face{font-family:"Gilda Display";src:url(../assets/fonts/gilda-display.woff2) format("woff2");font-display:block}
+@font-face{font-family:Italiana;src:url(../assets/fonts/italiana.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Instrument Sans";src:url(../assets/fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:block}
+*{margin:0;box-sizing:border-box}
+html,body{height:100%;background:#000;color:#fff}
+body{font:400 16px/1.5 "Instrument Sans",sans-serif;overflow:hidden}
+.ph{position:fixed;inset:0;overflow:hidden}
+.ph img{position:absolute;left:0;top:0;width:100%;height:calc(100% * var(--k));object-fit:cover;object-position:var(--x) 0}
+.ph::after{content:"";position:absolute;inset:0;background:
+  radial-gradient(60% 45% at 0% 0%,rgba(0,0,0,.55),transparent 70%),
+  radial-gradient(45% 60% at 100% 50%,rgba(0,0,0,.5),transparent 70%)}
+.logo,.claim{font-family:var(--df);font-weight:var(--dw);font-variation-settings:var(--dv)}
+.logo{position:fixed;left:32px;top:22px;font-size:9vw;line-height:1;letter-spacing:-.01em}
+.claim{position:fixed;right:32px;top:50%;transform:translateY(-50%);text-align:right;font-size:clamp(40px,5.4vw,92px);line-height:.98;letter-spacing:-.01em}
+.tag{position:fixed;left:32px;bottom:26px;font-size:15px}
+.name{position:fixed;right:32px;bottom:26px;font-size:15px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="ph"><img alt=""></div>
+<div class="logo">LouArte</div>
+<p class="claim">Capturing<br>greatness</p>
+<p class="tag">New Haven, Connecticut, USA</p>
+<p class="name"></p>
+<script>
+const q = new URLSearchParams(location.search), f = q.get('f') || 'bodoni', p = q.get('p') || '05';
+const F = { bodoni: ['"Bodoni Moda"', 500, '"opsz" 96'], gilda: ['"Gilda Display"', 400, 'normal'], italiana: ['Italiana', 400, 'normal'] }[f];
+const s = document.documentElement.style; s.setProperty('--df', F[0]); s.setProperty('--dw', F[1]); s.setProperty('--dv', F[2]);
+const im = document.querySelector('img'); im.src = `../photos/full/${p}.jpg`;
+im.onload = () => { s.setProperty('--k', im.naturalHeight / (im.naturalHeight - 116)); s.setProperty('--x', '50%'); };
+document.querySelector('.name').textContent = F[0].replace(/"/g, '') + (f === 'bodoni' ? ' 500' : '');
+</script>
+</body>
+</html>

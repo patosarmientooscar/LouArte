@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "tools/type-test.html"
+        ],
+        "createdAt": "2026-12-07T23:51:20.386Z",
+        "reason": "Claude: dev-only type comparison page; img src is set by script from the ?p= query"
+      }
+    ]
+  }
+}

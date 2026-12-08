@@ -1,8 +1,10 @@
 // Where every card sits in each chapter. Pure functions: (card, chapter progress, clock, viewport) -> pose.
 // Units: the visible height at z = 0 is about 6.3. A card is 1 wide and 1.25 tall.
 import { Vector3, Quaternion, Euler } from './vendor/three.module.min.js';
+import { build, penAt } from './signature.js';
 
 export const N = 48;
+export const SIG = build();
 const TAU = Math.PI * 2;
 const e = new Euler(), q1 = new Quaternion(), v = new Vector3();
 export const hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -34,7 +36,75 @@ export const portrait = V => V.tall
   ? { s: V.w * .108, x: 0, y: .98 }
   : { s: .545, x: V.w / 2 - 3 * .545 - V.w * .028, y: -.43 };
 
+// ---------- v2: hero, signature, statement ----------
+
+// The hero photo lands here as card 0; cards 1-4 wait right behind it
+export const heroCard = V => ({ x: 0, y: V.tall ? .25 : 0, z: 0, s: V.tall ? Math.min(V.w * .7, 2.25) : 2.4 });
+// The signature in world units: centred, a little above the middle
+export const sigFrame = V => ({ s: (V.tall ? .9 : .56) * V.w / SIG.width, y: V.tall ? .35 : .02 });
+
+const q2 = new Quaternion(), e2 = new Euler(), v2 = new Vector3(), tmp = pose();
+const REST = [[-1.1, .25, .6, -.06], [2.5, 1.3, -.8, .1], [-3.6, -1.25, -1.2, .14], [3.7, -1.5, .1, -.12], [.4, -2.05, -1.6, .05]];
+// pen time when each card is pulled in: one, then five, then all 48, faster and faster
+const PULL = Array.from({ length: N }, (_, i) => i === 0 ? .025 : i < 5 ? .09 + (i - 1) * .05 : .3 + .6 * Math.sqrt((i - 5) / (N - 6)));
+const lerpPose = (o, a, b, k) => { o.p.lerpVectors(a.p, b.p, k); o.q.slerpQuaternions(a.q, b.q, k); o.s = a.s + (b.s - a.s) * k; };
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+function sigRest(o, i, t, V) {
+  if (i < 5) {
+    const [x, y, z, r] = REST[i], k = V.tall ? Math.min(1, V.w / 7.5) : Math.min(1.15, V.w / 11);
+    o.p.set(x * k, y * (V.tall ? 1.15 : 1) + Math.sin(t * .55 + i * 1.7) * .07, z);
+    o.q.setFromEuler(e.set(Math.sin(t * .4 + i) * .05, Math.cos(t * .33 + i) * .08, r));
+    o.s = (i === 0 ? 1.35 : 1.05) * (V.tall ? .72 : 1);
+  } else { // waiting well outside the frame, folded to nothing until the pen pulls them in
+    const a = hash(i, 20) * TAU, R = V.w * .8 + 4 + hash(i, 24) * 3;
+    o.p.set(Math.cos(a) * R, Math.sin(a) * 6, -1 - hash(i, 25) * 3);
+    o.q.setFromEuler(e.set(0, 0, (hash(i, 26) - .5) * 2)); o.s = 0;
+  }
+}
+// cards chase the pen in its slipstream: most behind the ink, a few in front, away from the line so the word stays readable
+function sigTrail(o, i, w, t, V) {
+  const F = sigFrame(V), lag = .05 + hash(i, 21) * .22, P = penAt(SIG, Math.max(0, w - lag));
+  const l = Math.hypot(P.dx, P.dy) || 1, nx = -P.dy / l, ny = P.dx / l, side = hash(i, 22) < .5 ? 1 : -1;
+  // two lanes, above and below the word, that follow the pen along x
+  const front = hash(i, 23) < .16, half = SIG.height * F.s / 2, lane = half + (V.tall ? .25 : .3) + hash(i, 27) * (V.tall ? .75 : .85) * (side > 0 ? .8 : 1);
+  const swirl = t * 1.4 + i * 2.1, sw = .12 + lag * .8;
+  o.p.set(P.x * F.s - lag * (V.tall ? 1.5 : 3) + Math.cos(swirl) * sw, F.y + side * lane + ny * .25 + Math.sin(swirl) * sw * .6,
+    front ? .6 + hash(i, 33) * 1.4 : -.6 - hash(i, 33) * 3);
+  o.q.setFromEuler(e.set((hash(i, 28) - .5) * .6, (hash(i, 29) - .5) * .9, Math.atan2(P.dy, P.dx) * .35 + (hash(i, 30) - .5) * .5));
+  o.s = (front ? .42 + hash(i, 31) * .14 : .5 + hash(i, 31) * .3) * (V.tall ? .6 : 1);
+}
+// the circle around the signature: front half low and close, back half high and behind the ink
+export function sigOrbit(o, i, L, t, V) {
+  const m = V.tall, spin = t * .16 + L * 5.5;
+  ring(o, i, spin, V.w, m
+    ? { r: V.w * .5, y: sigFrame(V).y, tiltX: 1.0, tiltZ: -.04, s: .5, yaw: 0 }
+    : { r: Math.min(5.1, V.w * .42), y: sigFrame(V).y - .05, tiltX: .3, tiltZ: -.05, s: .86, yaw: 0 });
+}
+
 export const FORMATIONS = {
+  hero(o, i, L, t, V) {
+    const H = heroCard(V);
+    if (i < 5) { o.p.set(H.x, H.y, H.z - i * .06); o.q.identity(); o.s = H.s * (i ? .97 : 1); }
+    else sigRest(o, i, t, V);
+  },
+  // L: 0..1 over the sticky signature. The pen writes from .03 to .7, then the cards settle into orbit.
+  sig(o, i, L, t, V) {
+    const w = clamp((L - .03) / .67), pull = smooth(PULL[i], PULL[i] + .07, w);
+    sigRest(o, i, t, V);
+    if (pull > 0) { sigTrail(tmp, i, w, t, V); const lift = Math.sin(Math.PI * pull); lerpPose(o, o, tmp, ease(pull)); o.p.z += lift * 1.4; o.p.y += lift * .3; }
+    const ob = smooth(.7 + hash(i, 32) * .06, .88 + hash(i, 32) * .06, L);
+    if (ob > 0) { sigOrbit(tmp, i, L, t, V); lerpPose(o, o, tmp, ease(ob)); }
+  },
+  // Placeholder vortex on the right (phase 2 refines it)
+  statement(o, i, L, t, V) {
+    const m = V.tall, u = i / N, ph = u * TAU * 2.6 + t * .22 + L * 1.6, d = u, r = (m ? 1.5 : 2.4) * (1 - .55 * d);
+    v.set(Math.cos(ph) * r, Math.sin(ph) * r, 1.2 - d * 9);
+    tiltHero.setFromEuler(e.set(.22, -.5, 0));
+    o.p.copy(v).applyQuaternion(tiltHero); o.p.x += m ? 0 : V.w * .24; o.p.y += m ? 1.15 : 0;
+    q1.setFromEuler(e.set(0, 0, ph + Math.PI / 2)); o.q.copy(tiltHero).multiply(q1); o.s = m ? .62 : .92;
+  },
+  contact(o, i, L, t, V) { FORMATIONS.book(o, i, L, t, V); },
   // The ring circles the name
   top(o, i, L, t, V) {
     const m = V.tall;
@@ -112,5 +182,33 @@ export const FORMATIONS = {
     ring(o, i, -t * .1 - L * .6, V.w, m
       ? { r: 2.1, y: .75, tiltX: .62, tiltZ: .2, s: .86, yaw: -.75 }
       : { r: Math.min(3.5, V.w * .31), x: V.w * .12, y: .95, tiltX: .26, tiltZ: .1, s: .98, yaw: -.75 });
+  },
+};
+
+// ---------- Transitions with their own path. (i, A, B, p, t, V, out) -> out.p, out.q, out.s, out.fly, out.m ----------
+const hv = new Vector3(), ax2 = new Vector3(), qs = new Quaternion();
+const hermite = (o, p0, v0, p1, v1, s) => {
+  const s2 = s * s, s3 = s2 * s, h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+  o.set(p0.x * h00 + v0.x * h10 + p1.x * h01 + v1.x * h11, p0.y * h00 + v0.y * h10 + p1.y * h01 + v1.y * h11, p0.z * h00 + v0.z * h10 + p1.z * h01 + v1.z * h11);
+};
+const ZERO = new Vector3();
+export const TRANSITIONS = {
+  // The photo is card 0; the other four slide out from behind it
+  'hero>sig'(i, A, B, p, t, V, out) {
+    const d = i === 0 ? 0 : i < 5 ? .06 + (i - 1) * .07 : .2, k = ease(clamp((p - d) / (1 - d - .05)));
+    out.p.lerpVectors(A.p, B.p, k); out.q.slerpQuaternions(A.q, B.q, k); out.s = A.s + (B.s - A.s) * k;
+    if (i > 0 && i < 5) out.p.z -= Math.sin(Math.PI * k) * .9;
+    out.fly = Math.sin(Math.PI * k) * .35; out.m = k;
+  },
+  // The circle opens like a sling: one by one the cards let go along the ring and are thrown to the right
+  'sig>statement'(i, A, B, p, t, V, out) {
+    const r = .04 + ((i * 7) % N) / N * .42, s = clamp((p - r) / (1 - r)), k = 1 - Math.pow(1 - s, 2.2);
+    if (s <= 0) { out.p.copy(A.p); out.q.copy(A.q); out.s = A.s; out.fly = 0; out.m = 0; return; }
+    // tangent of the ring at the card, plus a strong push to the right
+    const th = i / N * TAU + t * .16 + 5.5; hv.set(-Math.sin(th), 0, Math.cos(th)).multiplyScalar(2.2); hv.x += V.w * .55 + 3; hv.y += .8;
+    hermite(out.p, A.p, hv, B.p, ZERO, k);
+    out.q.slerpQuaternions(A.q, B.q, k);
+    ax2.set(hash(i, 40) - .5, 1, hash(i, 41) - .5).normalize(); out.q.multiply(qs.setFromAxisAngle(ax2, TAU * k * (hash(i, 42) > .5 ? 1 : -1)));
+    out.s = A.s + (B.s - A.s) * k; out.fly = Math.sin(Math.PI * k) * 1.1; out.m = k;
   },
 };

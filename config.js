@@ -1,12 +1,27 @@
 // Everything editable lives here.
 export const CONFIG = {
-  // Fill these in when Lou sends them. Empty ones stay hidden on the page.
-  email: '',
-  instagram: '',            // full URL
+  name: 'Lourenço Duarte Fernandes',
+  email: 'lourencodfernandes@icloud.com',
+  instagram: 'https://www.instagram.com/bylouarte/',
+  tiktok: 'https://www.tiktok.com/@bylouarte',
   gallery: 'https://louarte.pixieset.com/lourencossportsphotographyportfolio/',
-  // false = preview photos in photos/. true = large photos in photos/full/ (run tools/get-photos first).
-  hd: false,
+  // Address of the form service (Formspree, Basin...). Empty: the button opens an email with the fields filled in.
+  formService: '',
+  // false = preview photos in photos/. true = large photos in photos/full/ (run tools/get-photos first);
+  // the cards then use the mid-size copies in photos/card/, made from the large ones without the gallery stamp.
+  hd: true,
+  stamp: 116,               // pixels of gallery stamp at the foot of every large photo, cropped away everywhere
+  heroEvery: 4000,          // ms each hero photo stays
 };
+
+// Hero: one photo at a time. Focus = which point of the photo stays in frame (percent), on desktop and on a phone.
+export const HERO = [
+  { id: '38', desk: [50, 52], mob: [62, 50] },
+  { id: '05', desk: [50, 24], mob: [42, 20] },
+  { id: '15', desk: [50, 36], mob: [57, 36] },
+  { id: '31', desk: [50, 42], mob: [60, 40] },
+  { id: '07', desk: [50, 34], mob: [58, 36] },
+];
 
 // id = photo number, x/y = what to keep in frame when a photo is cropped to a 4:5 card (percent).
 const P = (id, alt, x = 50, y = 50) => ({ id, alt, x, y });

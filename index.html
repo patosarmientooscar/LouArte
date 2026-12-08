@@ -3,79 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LouArte sports photography</title>
-<meta name="claude:search" content="Portfolio site for LouArte, a sports photographer. Photo cards fly through 3D formations as you scroll from football to basketball to volleyball, then a photo editing sequence and a booking section.">
-<meta name="description" content="LouArte photographs football, basketball and volleyball at the University of New Haven. See the work, the editing, and book Lou for your next game.">
+<title>LouArte | Sports photographer in New Haven, Connecticut</title>
+<meta name="description" content="LouArte is the sports photography of Lourenço Duarte Fernandes, a sports photographer in New Haven, Connecticut covering football, basketball and volleyball. Book him for your next game.">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/bodoni-moda.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="photos/full/38.jpg" as="image" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#book">Skip to booking</a>
+<a class="skip" href="#contact">Skip to contact</a>
 
-<header class="bar">
-  <a class="bar-logo" href="#top" aria-label="LouArte, back to the start" data-ink></a>
-  <nav class="bar-nav" aria-label="Sections">
-    <a href="#football" data-ink>Football</a>
-    <a href="#basketball" data-ink>Basketball</a>
-    <a href="#volleyball" data-ink>Volleyball</a>
-    <a href="#editing" data-ink>Editing</a>
-    <a href="#about" data-ink>About</a>
-  </nav>
-  <a class="bar-book" href="#book" data-ink>Book Lou</a>
-  <button class="bar-menu" type="button" aria-expanded="false" aria-controls="menu" data-ink>Menu</button>
-</header>
+<a class="logo" href="#top" aria-label="LouArte, back to the top"><span class="logo-big" aria-hidden="true">LouArte</span><span class="logo-small" aria-hidden="true">LouArte</span></a>
 
-<div class="menu" id="menu" hidden>
-  <a href="#football">Football</a><a href="#basketball">Basketball</a><a href="#volleyball">Volleyball</a><a href="#editing">Editing</a><a href="#about">About Lou</a><a href="#book">Book Lou</a>
-</div>
+<nav class="nav" aria-label="Main">
+  <div class="nav-pill">
+    <span class="nav-mark" aria-hidden="true"></span>
+    <a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a>
+    <button class="nav-menu" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+  </div>
+  <div class="nav-panel" id="menu" hidden>
+    <a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a>
+  </div>
+</nav>
 
-<main id="stage">
-  <section class="panel" data-ch="top" style="--ground:#000;--ink:#fff">
-    <h1 class="hero-mark"><span class="vh">LouArte</span></h1>
-    <p class="note">Sports photography from the sidelines of the University of New Haven.</p>
-  </section>
-  <section class="panel" data-ch="football" style="--ground:#0a5bd3;--ink:#fff">
-    <h2 class="word">Football</h2>
-    <p class="note">Game days on the blue turf with the New Haven Chargers.</p>
-  </section>
-  <section class="panel" data-ch="basketball" style="--ground:#f2601d;--ink:#000">
-    <h2 class="word">Basketball</h2>
-    <p class="note">Practice dunks, contested shots and the faces in between.</p>
-  </section>
-  <section class="panel" data-ch="volleyball" style="--ground:#0c1550;--ink:#ffb81c">
-    <h2 class="word">Volleyball</h2>
-    <p class="note">Right at the net, where a point turns in half a second.</p>
-  </section>
-  <section class="panel" data-ch="editing" style="--ground:#8a8a8a;--ink:#000">
-    <h2 class="word">Editing</h2>
-    <ol class="steps">
-      <li><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
-      <li><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
-      <li><h3>Colour</h3><p>Deep blacks, true jerseys, skin that looks like skin.</p></li>
-    </ol>
-  </section>
-  <section class="panel" data-ch="about" style="--ground:#fff;--ink:#000">
-    <h2 class="word">About Lou</h2>
-    <div class="note about">
-      <p>Lou covers football, basketball and volleyball at the University of New Haven.</p>
-      <p>He shoots the game, then edits the photos himself.</p>
+<main>
+  <section class="hero" id="top" data-scene="hero">
+    <div class="stage hero-stage">
+      <div class="hero-photo">
+        <img class="hero-img" src="photos/full/38.jpg" alt="" fetchpriority="high" decoding="async">
+        <img class="hero-img" src="photos/full/05.jpg" alt="" decoding="async">
+      </div>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <h1 class="hero-claim"><span class="vh">LouArte, sports photographer in New Haven, Connecticut. </span>Capturing<br>greatness</h1>
+      <p class="hero-place">New Haven, Connecticut, USA</p>
+      <div class="hero-act">
+        <button class="hero-pause" type="button" aria-pressed="false" aria-label="Pause the photos">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="20"/><circle class="ring" cx="22" cy="22" r="20" pathLength="1"/><g class="i-pause"><rect x="16.5" y="15" width="3" height="14" rx="1"/><rect x="24.5" y="15" width="3" height="14" rx="1"/></g><path class="i-play" d="M18 15.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8a1 1 0 0 0-1.5.86z"/></svg>
+        </button>
+        <a class="btn" href="#contact">Book Lourenço</a>
+      </div>
     </div>
-    <img class="lou" src="assets/lou.webp" width="1200" height="2000" loading="lazy" alt="Lou checking a shot on the back of his camera at a New Haven game">
   </section>
-  <section class="panel" data-ch="book" style="--ground:#000;--ink:#fff">
-    <h2 class="word">Book Lou</h2>
-    <div class="note book">
-      <p>Got a game coming up? Tell Lou the sport, the place and the date.</p>
-      <p class="links"></p>
+
+  <section class="sig" id="signature" data-scene="sig" aria-label="Signature">
+    <div class="stage sig-stage">
+      <p class="vh">Lourenço signs his name by hand, and his photos gather around the signature.</p>
+    </div>
+  </section>
+
+  <section class="statement" id="statement" data-scene="statement">
+    <div class="stage statement-stage">
+      <div class="statement-text">
+        <h2>You'll feel like you were there.</h2>
+        <p>Lourenço covers the whole game: the preparation, the moments behind the scenes, the action and the emotion that follows. He looks for the small details everyone else misses.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="work" id="work" data-scene="football,basketball,volleyball">
+    <div class="stage work-stage">
+      <h2 class="vh">Work</h2>
+      <ol class="sports">
+        <li data-sport="football"><h3>Football</h3><p>Game days on the blue turf. The hit, the catch, and the look through the visor just before.</p></li>
+        <li data-sport="basketball"><h3>Basketball</h3><p>From the practice dunk to the contested shot, and the faces in between.</p></li>
+        <li data-sport="volleyball"><h3>Volleyball</h3><p>Right at the net, where a point turns in half a second.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="editing" id="editing" data-scene="editing">
+    <div class="stage editing-stage">
+      <h2>Editing</h2>
+      <ol class="steps">
+        <li><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
+        <li><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
+        <li><h3>Color</h3><p>An edit with its own identity. You should recognise it before you see the name.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="about" id="about" data-scene="about">
+    <div class="stage about-stage">
+      <div class="about-text">
+        <h2>Lourenço Duarte Fernandes</h2>
+        <p>I'm from Lisbon, Portugal, and I'm based in Connecticut. I grew up photographing landscapes, city streets and my friends. Then I pointed the camera at sports, and it quickly became my favorite thing to shoot.</p>
+        <p>I'm a Creative Content Intern in the Athletics Media Department at the University of New Haven, where I cover basketball, football, volleyball, and track and field.</p>
+        <p>I look for emotion and the little details that go unnoticed during a game. I want whoever sees my photos to feel like they were there.</p>
+      </div>
+      <img class="lou" src="assets/lou.webp" width="1200" height="2000" loading="lazy" alt="Lourenço checking a shot on the back of his camera at a New Haven game">
+    </div>
+  </section>
+
+  <section class="contact" id="contact" data-scene="contact">
+    <div class="contact-inner">
+      <h2>Got a game coming up?</h2>
+      <p class="contact-links"></p>
+      <p class="foot">LouArte, New Haven, Connecticut, USA, <span class="year"></span>. <a href="https://evimesweb.com" target="_blank" rel="noopener">Website by Evimes</a></p>
     </div>
   </section>
 </main>
 
 <canvas id="gl" aria-hidden="true"></canvas>
-<div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<div id="track" aria-hidden="true"></div>
 
 <dialog class="box" aria-label="Photo">
   <figure><img alt=""><figcaption></figcaption></figure>
@@ -84,7 +115,7 @@
   <button type="button" class="box-close">Close</button>
 </dialog>
 
-<div class="load" role="status"><span class="vh">Loading photos</span><div class="load-mark"></div></div>
+<div class="load" role="status"><span class="vh">Loading photos</span><div class="load-mark" aria-hidden="true"><span>LouArte</span><span>LouArte</span></div></div>
 
 <script src="vendor/lenis.min.js"></script>
 <script type="module" src="main.js"></script>

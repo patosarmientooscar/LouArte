@@ -1,23 +1,31 @@
-import { CONFIG, PHOTOS } from './config.js';
+import { CONFIG, PHOTOS, HERO } from './config.js';
 import { Cards } from './cards.js';
-import { N, portrait, clamp, smooth, hash } from './formations.js';
+import { N, SIG, heroCard, clamp, smooth } from './formations.js';
+import { outline } from './signature.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const wordmark = await fetch('assets/louarte-wordmark.svg').then(r => r.text());
-$('.bar-logo').innerHTML = wordmark; $('.hero-mark').insertAdjacentHTML('beforeend', wordmark); $('.load-mark').innerHTML = wordmark + wordmark;
-$$('svg').forEach(s => { s.removeAttribute('role'); s.removeAttribute('aria-label'); s.setAttribute('aria-hidden', 'true'); });
+const root = document.documentElement;
+
+/* type test: ?font=gilda or ?font=italiana shows the site in the other display faces */
+const font = new URLSearchParams(location.search).get('font'); if (font === 'gilda' || font === 'italiana') root.dataset.font = font;
 
 const all = Object.entries(PHOTOS).flatMap(([sport, l]) => l.map(p => ({ ...p, sport })));
+const byId = Object.fromEntries(all.map(p => [p.id, p]));
 const small = Math.min(innerWidth, innerHeight) < 600;
-const card = p => CONFIG.hd ? `photos/full/${p.id}.jpg` : `photos/${p.id}.webp`;
+const full = p => CONFIG.hd ? `photos/full/${p.id}.jpg` : `photos/${p.id}.webp`;
+const cardUrl = p => CONFIG.hd ? `photos/card/${p.id}.webp` : `photos/${p.id}.webp`;
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
-/* contact links: only what is filled in */
-const links = [[CONFIG.email && 'mailto:' + CONFIG.email, CONFIG.email], [CONFIG.instagram, 'Instagram'], [CONFIG.gallery, 'See the full gallery']].filter(l => l[0]);
-for (const [href, text] of links) { const a = document.createElement('a'); a.href = href; a.textContent = text; if (!href.startsWith('mailto')) { a.target = '_blank'; a.rel = 'noopener'; } $('.links').append(a); }
+/* contact links (phase 5 builds the form) */
+$('.year').textContent = new Date().getFullYear();
+for (const [href, text] of [[CONFIG.email && 'mailto:' + CONFIG.email, CONFIG.email], [CONFIG.instagram, 'Instagram @bylouarte'], [CONFIG.tiktok, 'TikTok @bylouarte'], [CONFIG.gallery, 'The full gallery']].filter(l => l[0])) {
+  const a = document.createElement('a'); a.href = href; a.textContent = text; if (!href.startsWith('mailto')) { a.target = '_blank'; a.rel = 'noopener'; } $('.contact-links').append(a);
+}
 
-/* photo viewer */
+/* ---------- photo viewer ---------- */
 const box = $('.box'), bi = $('img', box); let list = [], at = 0;
-const show = i => { at = (i + list.length) % list.length; bi.src = card(list[at]); bi.alt = list[at].alt; $('figcaption', box).textContent = list[at].alt; };
+const show = i => { at = (i + list.length) % list.length; bi.src = full(list[at]); bi.alt = list[at].alt; $('figcaption', box).textContent = list[at].alt; };
+bi.addEventListener('load', () => { if (CONFIG.hd) bi.style.clipPath = `inset(0 0 ${CONFIG.stamp / bi.naturalHeight * 100}% 0 round 6px)`; });
 function open(photo, from) {
   list = PHOTOS[photo.sport]; show(list.findIndex(p => p.id === photo.id)); box.showModal(); lenis?.stop();
   if (from) bi.decode().catch(() => {}).then(() => { const r = bi.getBoundingClientRect(); bi.animate([{ transform: `translate(${from.x + from.w / 2 - r.x - r.width / 2}px,${from.y + from.h / 2 - r.y - r.height / 2}px) scale(${from.w / r.width})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
@@ -26,101 +34,194 @@ box.addEventListener('close', () => lenis?.start());
 box.addEventListener('click', e => { if (e.target.matches('.box-prev')) show(at - 1); else if (e.target.matches('.box-next')) show(at + 1); else if (e.target !== bi) box.close(); });
 box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
 
-/* still version */
+/* ---------- menu (phone) ---------- */
+const mb = $('.nav-menu'), panel = $('#menu');
+function menu(v) {
+  mb.setAttribute('aria-expanded', v); mb.textContent = v ? 'Close' : 'Menu';
+  if (v) { panel.hidden = false; requestAnimationFrame(() => panel.classList.add('open')); }
+  else { panel.classList.remove('open'); setTimeout(() => { if (mb.getAttribute('aria-expanded') === 'false') panel.hidden = true; }, 420); }
+}
+mb.onclick = () => menu(mb.getAttribute('aria-expanded') !== 'true');
+addEventListener('keydown', e => { if (e.key === 'Escape' && mb.getAttribute('aria-expanded') === 'true') { menu(false); mb.focus(); } });
+document.addEventListener('pointerdown', e => { if (mb.getAttribute('aria-expanded') === 'true' && !e.target.closest('.nav')) menu(false); });
+
+/* ---------- hero photos ---------- */
+const heroImgs = $$('.hero-img'), heroPhoto = $('.hero-photo'), pauseBtn = $('.hero-pause'), ring = $('.ring');
+const heroSrc = h => CONFIG.hd ? `photos/full/${h.id}.jpg` : `photos/${h.id}.webp`;
+const stampOf = im => CONFIG.hd ? CONFIG.stamp * im.naturalWidth / 1600 : 0;
+// cover a W x H box with the photo (gallery stamp pushed out below), keeping focus point f (percent) in frame
+function cover(im, W, H, f, zoom = 1) {
+  const w = im.naturalWidth, h = im.naturalHeight - stampOf(im), k = Math.max(W / w, H / h) * zoom;
+  return { x: (W - w * k) * f[0] / 100, y: (H - h * k) * f[1] / 100, k };
+}
+let heroAt = 0, heroClock = 0, shutter = -1, paused = false;
+heroImgs[0].alt = byId[HERO[0].id].alt; heroImgs[1].alt = '';
+pauseBtn.onclick = () => { paused = !paused; pauseBtn.setAttribute('aria-pressed', paused); pauseBtn.setAttribute('aria-label', paused ? 'Play the photos' : 'Pause the photos'); };
+const heroReady = Promise.all(HERO.map(h => { const im = new Image(); im.src = heroSrc(h); return im.decode().catch(() => {}); }));
+
+/* ---------- still version: reduced motion, or no WebGL2 ---------- */
 let lenis = null, gl = null;
 function still() {
-  document.documentElement.classList.add('still');
-  for (const p of $$('.panel')) { p.id = p.dataset.ch; const l = PHOTOS[p.dataset.ch]; if (!l) continue; const g = document.createElement('div'); g.className = 'grid';
-    for (const ph of l) { const b = document.createElement('button'), im = new Image(); im.loading = 'lazy'; im.src = card(ph); im.alt = ph.alt; b.append(im); b.onclick = () => open({ ...ph, sport: p.dataset.ch }); g.append(b); } p.append(g); }
-  $('.bar-menu').hidden = true;
+  root.classList.add('still');
+  const im = heroImgs[0]; const place = () => { const W = innerWidth, H = innerHeight, b = cover(im, W, H, H > W ? HERO[0].mob : HERO[0].desk); im.style.transform = `translate(${b.x}px,${b.y}px) scale(${b.k})`; };
+  im.decode().then(place).catch(() => {}); addEventListener('resize', place); heroImgs[1].remove();
+  const sz = 100, shapes = outline(SIG, sz), xs = shapes.flat().map(p => p[0]), ys = shapes.flat().map(p => p[1]);
+  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, w = Math.max(...xs) - x0 + 4, h = Math.max(...ys) - y0 + 4;
+  $('.sig-stage').insertAdjacentHTML('beforeend', `<svg class="sig-still" viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="Lourenço's signature">${shapes.map(s => `<path d="M${s.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}Z"/>`).join('')}</svg>`);
+  for (const li of $$('.sports li')) {
+    const s = li.dataset.sport, g = document.createElement('div'); g.className = 'grid';
+    for (const ph of PHOTOS[s]) { const b = document.createElement('button'), i = new Image(); i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: s }); g.append(b); }
+    li.append(g);
+  }
+  sizeLogo(); addEventListener('resize', sizeLogo); $('.load').remove();
 }
+
+/* ---------- logo: as large as the room beside the nav allows, about 9vw on desktop; 120px wide once you leave the hero ---------- */
+const logo = $('.logo'), logoBig = $('.logo-big'), logoSmall = $('.logo-small'), nav = $('.nav'), pill = $('.nav-pill');
+let L0 = { big: 100, small: 32, ty: 0 };
+function sizeLogo() {
+  const W = root.clientWidth, cs = getComputedStyle(logo), pad = parseFloat(cs.left), top = parseFloat(cs.top);
+  logoBig.style.fontSize = '100px'; const per = logoBig.offsetWidth / 100; logoBig.style.fontSize = '';
+  const nr = pill.getBoundingClientRect(), room = W > 820 ? nr.left - pad - 44 : nr.left - pad - 16;
+  const big = Math.min(W > 820 ? W * .09 : W * .2, room / per), sm = 120 / per;
+  root.style.setProperty('--logo-big', big + 'px'); root.style.setProperty('--logo-small', sm + 'px');
+  L0 = { big, small: sm, ty: nr.top + nr.height / 2 - sm * .5 - top };
+}
+function setLogo(k) { // k: 0 large, 1 small
+  const s = 1 + (L0.small / L0.big - 1) * k;
+  logo.style.transform = `translateY(${(L0.ty * k).toFixed(2)}px) scale(${s.toFixed(4)})`;
+  const f = smooth(.55, .92, k); logoBig.style.opacity = 1 - f; logoSmall.style.opacity = f;
+  logoSmall.style.transform = `scale(${(L0.big / L0.small).toFixed(4)})`;
+}
+
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { try { gl = new Cards($('#gl'), { small }); } catch { gl = null; } }
 if (gl) run(); else still();
 
 async function run() {
-  /* chapters on the scroll track, in screens */
-  const CH = [['top', .45], ['football', 1.1], ['basketball', 1.1], ['volleyball', 1.1], ['editing', 3.4], ['about', 1.3], ['book', .5]].map(([id, hold]) => ({ id, hold, el: $(`[data-ch=${id}]`), word: $(`[data-ch=${id}] .word`) }));
-  const FLY = 1.35; let y = 0; for (const c of CH) { c.in = y; c.out = y + c.hold; y = c.out + FLY; }
-  const total = y - FLY; $('#track').style.height = (total + 1) * 100 + 'lvh';
-
-  /* which photo each card carries in each chapter */
+  /* which photo each card carries in each formation */
   const idx = Object.fromEntries(all.map((p, i) => [p.id, i])), L = {};
   for (const s of ['football', 'basketball', 'volleyball']) { const l = PHOTOS[s].map(p => idx[p.id]); L[s] = Array.from({ length: N }, (_, i) => l[(i + Math.floor(i / l.length) * 5) % l.length]); }
   L.volleyball = L.volleyball.map((_, i) => { const l = PHOTOS.volleyball, r = i % 3, c = Math.floor(i / 3); return idx[l[(c + r * 5) % l.length].id]; });
   L.football = L.football.map((_, i) => { const l = PHOTOS.football, w = innerWidth / innerHeight < .85 ? 6 : 8, r = Math.floor(i / w), c = i % w; return idx[l[(c + r * 5) % l.length].id]; });
   const mixed = Array.from({ length: N }, (_, i) => { const s = ['football', 'basketball', 'volleyball'][i % 3], l = PHOTOS[s]; return idx[l[Math.floor(i / 3) % l.length].id]; });
-  L.about = Array(N).fill(-1); L.top = mixed; L.book = mixed; L.editing = mixed.map((x, i) => i === gl.V.sel ? idx['37'] : x);
+  L.hero = mixed.slice(); L.sig = mixed.slice(); L.statement = mixed; L.contact = mixed; L.about = Array(N).fill(-1); L.editing = mixed.map((x, i) => i === gl.V.sel ? idx['37'] : x);
+  const heroLayers = () => { for (let k = 0; k < 5; k++) L.hero[k] = L.sig[k] = idx[HERO[(heroAt + k) % HERO.length].id]; };
+  heroLayers();
 
-  const bar = $('.load'); await Promise.all([document.fonts.load('820 100px Anybody'), gl.load(all, card, CONFIG.hd, p => bar.style.setProperty('--p', p * 100 + '%'))]);
+  const bar = $('.load'); let got = 0; const tick0 = () => bar.style.setProperty('--p', Math.min(100, got * 100) + '%');
+  await Promise.all([document.fonts.load('500 100px "Bodoni Moda"'), document.fonts.load('500 16px "Instrument Sans"'), heroImgs[0].decode().catch(() => {}),
+    gl.load(all, cardUrl, p => { got = p * .9; tick0(); })]);
+  got = 1; tick0();
 
-  /* elastic words: measure once, then solve for the width axis */
-  let W, H, pad, fs; const probe = document.createElement('span'); probe.className = 'word'; probe.style.cssText = 'font-size:200px;visibility:hidden;position:fixed'; document.body.append(probe);
-  for (const c of CH) if (c.word) { probe.textContent = c.word.textContent; c.em = [50, 75, 100, 125, 150].map(w => { probe.style.fontStretch = w + '%'; return probe.getBoundingClientRect().width / 200; }); }
-  probe.remove();
-  const axis = (em, want) => { if (want <= em[0]) return 50; for (let i = 0; i < 4; i++) if (want <= em[i + 1]) return 50 + 25 * (i + (want - em[i]) / (em[i + 1] - em[i])); return 150; };
-  const widthAt = (em, w) => { const i = Math.min(3, Math.floor((w - 50) / 25)); return em[i] + (em[i + 1] - em[i]) * ((w - 50) / 25 - i); };
-  function size() {
-    W = document.documentElement.clientWidth; H = innerHeight; gl.size(W, H); pad = parseFloat(getComputedStyle($('.bar')).paddingLeft);
-    const longest = CH.reduce((a, c) => c.em && (!a || c.em[2] > a[2]) ? c.em : a, null);
-    fs = Math.min((W - 2 * pad) / widthAt(longest, W < 820 ? 58 : 96), H * .36);
-    for (const c of CH) if (c.word) { c.word.style.fontSize = fs + 'px'; } document.documentElement.style.setProperty('--word', fs * .86 + 'px');
-    for (const el of ink) { const r = el.getBoundingClientRect(); el._x = r.left + r.width / 2; }
-    last = null;
+  /* ---------- the timeline: every section is one or more stops; between stops the cards fly ---------- */
+  let W, H, stops = [], maxY = 0;
+  const sections = $$('[data-scene]');
+  function measure() {
+    W = root.clientWidth; H = innerHeight; gl.size(W, H); stops = [];
+    for (const el of sections) {
+      const top = el.getBoundingClientRect().top + scrollY, hold = Math.max(0, el.offsetHeight - H), names = el.dataset.scene.split(','), n = names.length, seg = hold / n;
+      names.forEach((name, j) => stops.push({ name, el, a0: top + j * seg + (j ? seg * .32 : 0), a1: top + (j + 1) * seg }));
+    }
+    maxY = document.documentElement.scrollHeight - H; sizeLogo(); last = '';
   }
-  const ink = $$('[data-ink]'); let last = null;
-  function word(c, x, room, side) { // side 1: pinned left, -1: pinned to its right edge
-    if (!c.word) return; if (c.id === 'about' && !gl.V.tall) room = Math.min(room, W - pad * 2.4 - (portrait(gl.V).s * 6 + gl.V.w * .028) * W / gl.V.w);
-    const w = axis(c.em, room / fs), real = widthAt(c.em, w) * fs;
-    c.word.style.fontStretch = w.toFixed(2) + '%'; c.word.style.transform = `translate3d(${(side < 0 && real > room ? x - (real - room) : x).toFixed(1)}px,0,0)`;
+  function stateAt(y) {
+    for (let k = 0; k < stops.length; k++) {
+      const s = stops[k], n = stops[k + 1];
+      if (y < s.a1 || !n) return { k, a: s.name, b: s.name, p: 0, La: s.a1 > s.a0 ? clamp((y - s.a0) / (s.a1 - s.a0)) : 0, Lb: 0 };
+      if (y < n.a0) return { k, a: s.name, b: n.name, p: clamp((y - s.a1) / (n.a0 - s.a1)), La: 1, Lb: 0 };
+    }
   }
-  size(); addEventListener('resize', size);
 
-  lenis = new Lenis({ lerp: .085, wheelMultiplier: .9, syncTouch: false, autoRaf: false });
-  const goto = (id, now) => { const c = CH.find(c => c.id === (id || 'top')); if (!c) return; const yy = (c.in + (c.id === 'top' ? 0 : c.id === 'editing' ? .05 : Math.min(.2, c.hold / 2))) * H; lenis.scrollTo(yy, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(yy - scrollY) / H * .55, 1.4, 4), easing: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }); };
+  lenis = new Lenis({ lerp: .09, wheelMultiplier: .95, syncTouch: false, autoRaf: false });
+  const target = id => { if (!id || id === 'top') return 0; const el = document.getElementById(id); if (!el) return null; if (id === 'contact') return maxY; const s = stops.find(s => s.el === el); return s ? s.a0 + (s.a1 - s.a0) * .02 : el.offsetTop; };
+  const goto = (id, now) => { const y = target(id); if (y === null) return; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .5, 1.2, 3.2), easing: ease, force: true }); };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); menu(false); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
-  const mb = $('.bar-menu'), mn = $('#menu'); const menu = v => { mn.hidden = !v; mb.setAttribute('aria-expanded', v); mb.textContent = v ? 'Close' : 'Menu'; v ? lenis.stop() : lenis.start(); last = null; };
-  mb.onclick = () => menu(mn.hidden); addEventListener('keydown', e => { if (e.key === 'Escape' && !mn.hidden) { menu(false); mb.focus(); } });
 
-  /* pointer */
-  let px = -2, py = -2, moved = false, downAt = null; const fine = matchMedia('(hover:hover)').matches;
+  /* pointer: hover and click on cards */
+  let px = -2, py = -2, moved = false; const fine = matchMedia('(hover:hover)').matches;
   addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; px = e.clientX / W * 2 - 1; py = 1 - e.clientY / H * 2; gl.mx = px; gl.my = py; moved = true; });
-  addEventListener('click', e => { if (e.target.closest('a,button,dialog,.menu') || !state || state.p > 0 || intro < 1) return; const i = gl.pick(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); if (i >= 0 && gl.P[i].layer >= 0) open(all[gl.P[i].layer], gl.rect(i)); });
+  addEventListener('click', e => { if (e.target.closest('a,button,dialog,.nav') || !state || state.p > 0 || state.a === 'hero') return; const i = gl.pick(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); if (i >= 0 && gl.P[i].layer >= 0) open(all[gl.P[i].layer], gl.rect(i)); });
 
-  const marks = $('.crop'), steps = $$('.steps li'); let state = null, intro = 0, t0 = null, prev = 0, clock = 0;
+  /* nav: highlight the section you are in */
+  const navLinks = $$('.nav-pill>a'), mark = $('.nav-mark'), owner = { football: 'work', basketball: 'work', volleyball: 'work', editing: 'editing', about: 'about', contact: 'contact' };
+  let navOn = null;
+  function setNav(id) {
+    if (id === navOn) return; navOn = id; const a = navLinks.find(l => l.hash === '#' + id);
+    for (const l of navLinks) l === a ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current');
+    if (!a) { mark.classList.remove('on'); return; }
+    const pr = pill.getBoundingClientRect(), r = a.getBoundingClientRect(), L = r.left - pr.left - 5, R = pr.right - r.right - 5;
+    mark.style.clipPath = `inset(0 ${R.toFixed(1)}px 0 ${L.toFixed(1)}px round 999px)`; mark.classList.add('on');
+  }
+
+  /* hero: shutter between photos, slow drift, and the hand-off to card 0 */
+  const claim = $('.hero-claim'), place = $('.hero-place'), act = $('.hero-act'), shade = $('.hero-shade');
+  let front = 0, shown = 0, heroOff = false;
+  function placeHero(img, h, age, W, H, m, R) {
+    const tall = H > W, kb = 1 + .055 * clamp(age / (CONFIG.heroEvery + 700)), A = cover(img, W, H, tall ? h.mob : h.desk, kb);
+    if (m <= 0) { img.style.transform = `translate3d(${A.x.toFixed(1)}px,${A.y.toFixed(1)}px,0) scale(${A.k.toFixed(5)})`; return; }
+    const p = byId[h.id], B = cover(img, R.w, R.h, [p.x, p.y]);
+    const x = A.x + (B.x + R.x - A.x) * m, y = A.y + (B.y + R.y - A.y) * m, k = A.k + (B.k - A.k) * m;
+    img.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(5)})`;
+  }
+  function hero(dt, e, active) {
+    const W = innerWidth, H = innerHeight, m = ease(clamp(e)), Hc = heroCard(gl.V), R = gl.rectOf(Hc.x, Hc.y, Hc.z, Hc.s);
+    // rotation runs only while the hero is fully on screen and not paused
+    const running = active && e <= 0.001 && !paused && !box.open && document.visibilityState === 'visible';
+    if (running || shutter >= 0) heroClock += dt * 1000;
+    if (shutter < 0 && heroClock >= CONFIG.heroEvery && running) {
+      shutter = 0; const next = (heroAt + 1) % HERO.length, img = heroImgs[1 - front];
+      if (!img.src.endsWith(heroSrc(HERO[next]))) img.src = heroSrc(HERO[next]);
+      img.alt = byId[HERO[next].id].alt; heroImgs[front].alt = '';
+    }
+    const cur = heroImgs[front], h = HERO[heroAt];
+    if (shutter >= 0) { // focal-plane shutter: a dark band sweeps down, the new frame follows it
+      shutter += dt / .62; const q = clamp(shutter), s = q * q * (3 - 2 * q), b = .16, nxt = heroImgs[1 - front], nh = HERO[(heroAt + 1) % HERO.length];
+      nxt.style.visibility = 'visible'; placeHero(nxt, nh, 0, W, H, 0);
+      nxt.style.clipPath = `inset(0 0 ${((1 - clamp(s * (1 + b) - b)) * 100).toFixed(2)}% 0)`;
+      cur.style.clipPath = `inset(${(clamp(s * (1 + b)) * 100).toFixed(2)}% 0 0 0)`;
+      placeHero(cur, h, heroClock, W, H, 0);
+      if (q >= 1) { cur.style.visibility = 'hidden'; cur.style.clipPath = ''; nxt.style.clipPath = ''; front = 1 - front; heroAt = (heroAt + 1) % HERO.length; heroClock = 0; shutter = -1; heroLayers();
+        cur.src = heroSrc(HERO[(heroAt + 1) % HERO.length]); } // the hidden frame loads the one after next
+    } else placeHero(cur, h, heroClock, W, H, m, R);
+    if (shutter < 0) {
+      const r = R.w * .055 * m;
+      heroPhoto.style.clipPath = m > 0 ? `inset(${(R.y * m).toFixed(1)}px ${((W - R.x - R.w) * m).toFixed(1)}px ${((H - R.y - R.h) * m).toFixed(1)}px ${(R.x * m).toFixed(1)}px round ${r.toFixed(1)}px)` : '';
+    }
+    ring.style.strokeDashoffset = (1 - clamp(heroClock / CONFIG.heroEvery)).toFixed(4);
+    const fade = 1 - smooth(0, .38, e);
+    for (const el of [claim, place, act]) { el.style.opacity = fade; }
+    claim.style.transform = `translate3d(0,calc(-50% - ${(e * 60).toFixed(1)}px),0)`;
+    place.style.transform = act.style.transform = `translate3d(0,${(-e * 40).toFixed(1)}px,0)`;
+    act.style.visibility = fade < .02 ? 'hidden' : '';
+    shade.style.opacity = 1 - smooth(.05, .5, e);
+  }
+
+  let state = null, prev = 0, clock = 0, last = '';
   function tick(ms) {
     requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
-    if (t0 === null) t0 = ms; const ti = clamp((ms - t0 - 250) / 1900); intro = ti;
-    const s = clamp(scrollY / H, 0, total); let k = 0; while (k < CH.length - 1 && s >= CH[k + 1].in) k++;
-    const a = CH[k], b = CH[Math.min(k + 1, CH.length - 1)], p = a === b ? 0 : clamp((s - a.out) / FLY);
-    const loc = c => c.id === 'editing' ? clamp((s - c.in) / c.hold) : s - c.in, La = loc(a), Lb = loc(b);
-    const E = a.id === 'editing' ? La : 0, wipe = smooth(.72, .95, E);
-    state = { a: a.id, b: b.id, p, La, Lb, intro, wipe }; gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
-    if (box.open && last !== null) return;
+    const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
+    gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
 
-    /* the two grounds meet at x; each word fills the room it has left */
-    const split = p > 0 ? smooth(.1, .9, p) : 0, key = k + '|' + split.toFixed(4) + '|' + W;
-    if (key !== last) {
-      const X = W * (1 - split);
-      for (const c of CH) { const on = c === a || (c === b && split > 0); c.el.style.visibility = on ? 'visible' : 'hidden'; c.el.style.zIndex = c === b && c !== a ? 2 : 1; }
-      a.el.style.clipPath = ''; if (a !== b) b.el.style.clipPath = `inset(0 0 0 ${X.toFixed(1)}px)`;
-      word(a, pad, X - pad * 2, -1); if (a !== b && split > 0) word(b, X + pad, W - X - pad * 2, 1);
-      if (!a.word) a.el.style.transform = `translate3d(${-(W - X).toFixed(1)}px,0,0)`, a.el.style.clipPath = ''; 
-      const na = a.el.querySelector('.note,.steps'), nb = b.el.querySelector('.note,.steps');
-      if (na) na.style.opacity = 1 - smooth(0, .3, split); if (nb && a !== b) nb.style.opacity = smooth(.75, 1, split);
-      const ca = mn.hidden ? a.el.style.getPropertyValue('--ink') : '#fff', cb = mn.hidden ? b.el.style.getPropertyValue('--ink') : '#fff'; for (const el of ink) el.style.color = el._x > X ? cb : ca;
-      const bl = $('.bar-logo'), hid = a.id === 'top' && split < .35 && mn.hidden; bl.style.opacity = hid ? 0 : 1; bl.style.pointerEvents = hid ? 'none' : '';
-      const cur = split > .5 ? b : a; for (const l of $$('.bar-nav a')) l.hash === '#' + cur.id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current');
-      document.body.style.backgroundColor = a.el.style.getPropertyValue('--ground'); last = key;
-    }
-    gl.frame(state, clock, dt, L);
+    // hero photo is in the page until the hero's own hold ends, then card 0 has it
+    const inHero = st.a === 'hero' && st.p === 0, e = inHero ? st.La : 1;
+    if (inHero || !heroOff) { heroPhoto.style.opacity = inHero ? '' : 0; heroOff = !inHero; hero(dt, e, inHero); }
+    setLogo(inHero ? smooth(0, .85, st.La) : 1);
+    setNav(owner[st.p > .5 ? st.b : st.a] || null);
 
-    const on = a.id === 'editing' && p === 0 ? smooth(.5, .56, E) * (1 - smooth(.7, .75, E)) : 0;
-    if (a.id === 'editing') steps.forEach((l, i) => l.classList.toggle('on', i === (E < .36 ? 0 : E < .7 ? 1 : 2)));
-    marks.style.opacity = on; if (on) { const r = gl.rect(gl.V.sel), g = 1.16 - .13 * smooth(.54, .68, E), w = r.w * g, h = r.h * g; marks.style.width = w + 'px'; marks.style.height = h + 'px'; marks.style.transform = `translate3d(${r.x + r.w / 2 - w / 2}px,${r.y + r.h / 2 - h / 2}px,0)`; }
-    if (fine && moved) { const top = document.elementFromPoint((px + 1) / 2 * W, (1 - py) / 2 * H); gl.hover = p === 0 && intro === 1 && !top?.closest('a,button,.menu') ? gl.pick(px, py) : -1; document.body.classList.toggle('hit', gl.hover >= 0 && gl.P[gl.hover].layer >= 0); moved = false; }
-    else if (gl.hover >= 0 && p > 0) { gl.hover = -1; document.body.classList.remove('hit'); }
+    // signature: the pen follows the scroll; the ink leaves with the page
+    st.ink = st.a === 'sig' ? (st.p === 0 ? clamp((st.La - .03) / .67) : 1) : st.b === 'sig' ? 0 : 0;
+    st.inkY = st.a === 'sig' && st.p > 0 ? st.p : 0;
+    if (st.a === 'editing') { st.wipe = smooth(.72, .95, st.La); $$('.steps li').forEach((l, i) => l.classList.toggle('on', i === (st.La < .36 ? 0 : st.La < .7 ? 1 : 2))); }
+    if (st.a === 'football' || st.a === 'basketball' || st.a === 'volleyball') { const on = st.p > .5 ? st.b : st.a; $$('.sports li').forEach(l => l.classList.toggle('on', l.dataset.sport === on)); }
+    if (box.open) return;
+    gl.frame(st, clock, dt, L);
+
+    if (fine && moved) { gl.hover = st.p === 0 && st.a !== 'hero' ? gl.pick(px, py) : -1; document.body.classList.toggle('hit', gl.hover >= 0 && gl.P[gl.hover].layer >= 0); moved = false; }
+    else if (gl.hover >= 0 && st.p > 0) { gl.hover = -1; document.body.classList.remove('hit'); }
   }
+  measure(); addEventListener('resize', measure); new ResizeObserver(measure).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
-  window.__lou = { CH, FLY, total, goto: s => lenis.scrollTo(s * H, { immediate: true, force: true }) };
-  requestAnimationFrame(ms => { tick(ms); bar.classList.add('done'); setTimeout(() => bar.remove(), 600); });
+  window.__lou = { stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, hero: () => ({ shutter, heroAt, heroClock }) };
+  await heroReady;
+  requestAnimationFrame(ms => { prev = ms; tick(ms); bar.classList.add('done'); setTimeout(() => bar.remove(), 700); });
 }

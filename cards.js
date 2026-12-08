@@ -1,6 +1,6 @@
 // One canvas, one draw call for all the cards, one lens pass on top.
 import * as THREE from './vendor/three.module.min.js';
-import { N, FORMATIONS, deck, pose, hash, clamp, smooth } from './formations.js';
+import { N, FORMATIONS, TRANSITIONS, SIG, sigFrame, pose, hash, clamp, smooth } from './formations.js';
 
 const TAU = Math.PI * 2;
 
@@ -64,6 +64,45 @@ void main(){
   c/=w; al/=float(SAMPLES); o=vec4(c,max(al,max(c.r,max(c.g,c.b))*step(.001,al)*al));
 }`;
 
+// The signature: a marker line in the same scene, so cards really pass in front of it and behind it
+const INK_V = `
+in vec2 aN; in float aSide; in float aT; in float aS; in float aDry; uniform float uWidth;
+out float vSide; out float vT; out float vS; out float vDry;
+void main(){ vSide=aSide; vT=aT; vS=aS; vDry=aDry;
+  vec3 p=vec3(position.xy+aN*aSide*uWidth,0.); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
+const INK_F = `
+precision highp float; uniform float uReveal; uniform float uAlpha; in float vSide; in float vT; in float vS; in float vDry; out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  if(vT>uReveal) discard;
+  float a=abs(vSide), aa=fwidth(vSide)*1.2; float edge=1.-smoothstep(1.-aa-.08,1.,a);
+  // felt tip: faint streaks along the stroke, a little more ink at the fresh tip
+  float streak=n(vec2(vS*46.,vSide*2.6)); float c=.88+.12*streak;
+  float wet=smoothstep(.012,0.,uReveal-vT)*.08;
+  // dry end: the felt runs out and the black shows through in lines
+  float br=n(vec2(vS*9.,vSide*4.2))*.7+n(vec2(vS*31.,vSide*9.))*.3;
+  float dry=mix(1.,smoothstep(vDry*.95-.12,vDry*.95+.05,br),smoothstep(0.,.25,vDry));
+  float al=edge*dry*(.93+wet)*uAlpha; if(al<.004) discard;
+  o=vec4(vec3(min(1.,c+wet)),al);
+}`;
+function inkMesh() {
+  const pos = [], nn = [], side = [], tt = [], ss = [], dry = [], idx = []; let base = 0;
+  for (const st of SIG.strokes) {
+    st.forEach((p, i) => {
+      const a = st[Math.max(0, i - 1)], b = st[Math.min(st.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l * p.w, ny = dx / l * p.w;
+      for (const sd of [-1, 1]) { pos.push(p.x, p.y, 0); nn.push(nx, ny); side.push(sd); tt.push(p.t); ss.push(p.s); dry.push(p.dry); }
+      if (i < st.length - 1) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    });
+    base += st.length * 2;
+  }
+  const g = new THREE.BufferGeometry(), F = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
+  F('position', pos, 3); F('aN', nn, 2); F('aSide', side, 1); F('aT', tt, 1); F('aS', ss, 1); F('aDry', dry, 1); g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: INK_V, fragmentShader: INK_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uReveal: { value: 0 }, uAlpha: { value: 1 }, uWidth: { value: 1 } } });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; return mesh;
+}
+
 export class Cards {
   constructor(canvas, { small }) {
     this.small = small;
@@ -75,6 +114,7 @@ export class Cards {
     this.m0 = A('aM0'); this.m1 = A('aM1'); this.m2 = A('aM2'); this.a = A('aA'); this.b = A('aB'); this.t = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); this.t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', this.t);
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uTex: { value: null }, uLou: { value: null } } });
     const mesh = new THREE.Mesh(g, this.mat); mesh.frustumCulled = false; this.scene.add(mesh);
+    this.ink = inkMesh(); this.ink.visible = false; this.scene.add(this.ink);
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.UnsignedByteType });
     this.lens = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SAMPLES: small ? 10 : 20 }, depthTest: false, depthWrite: false,
       vertexShader: 'out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: LENS,
@@ -88,15 +128,13 @@ export class Cards {
   }
 
   // sets: { chapter: [layer index...] }
-  async load(photos, url, hd, onProgress) {
+  async load(photos, url, onProgress) {
     const W = this.small ? 320 : 512, H = W * 1.25, n = photos.length, data = new Uint8Array(W * H * 4 * n);
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); let done = 0;
     await Promise.all(photos.map(async (ph, i) => {
       const im = new Image(); im.src = url(ph); await im.decode();
       let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;
-      if (hd) { // cover-crop to 4:5 around the focal point, leaving out the gallery stamp at the foot
-        sh *= .925; const k = Math.min(sw / W, sh / H), cw = W * k, ch = H * k; sx = (sw - cw) * ph.x / 100; sy = (sh - ch) * ph.y / 100; sw = cw; sh = ch;
-      }
+      { const k = Math.min(sw / W, sh / H), cw = W * k, ch = H * k; sx = (sw - cw) * ph.x / 100; sy = (sh - ch) * ph.y / 100; sw = cw; sh = ch; }
       x.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); data.set(x.getImageData(0, 0, W, H).data, i * W * H * 4);
       onProgress(++done / n);
     }));
@@ -112,23 +150,27 @@ export class Cards {
     this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.rt.setSize(Math.round(w * dpr), Math.round(h * dpr)); this.lens.uniforms.uRes.value.set(w, h);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     this.V.w = 2 * 10 * Math.tan(35 * Math.PI / 360) * w / h; this.V.tall = w / h < .85; this.w = w; this.h = h;
+    this.ink.material.uniforms.uWidth.value = this.V.tall ? 1.75 : Math.max(1, 1100 / w);
   }
 
-  // st: { a, b, p, La, Lb, intro, wipe }  — between chapter a and b, p in 0..1
+  // st: { a, b, p, La, Lb, wipe, ink }  — between formation a and b, p in 0..1
   frame(st, t, dt, layers) {
-    const { V } = this, { a, b, p, La, Lb, intro, wipe } = st, e = this._e, s = this._s, q = this._q, ax = this._ax;
+    const { V } = this, { a, b, p, La, Lb, wipe } = st, intro = 1, e = this._e, s = this._s, q = this._q, ax = this._ax;
+    const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, fly: 0, m: 0 };
     const S = .55, k = 1 - Math.exp(-dt * 10);
     for (let i = 0; i < N; i++) {
       const c = this.P[i]; let A = c.a, B = c.b, from, to, pp;
       A.dim = A.flat = A.sq = 0; A.zoom = 1; B.dim = B.flat = B.sq = 0; B.zoom = 1;
-      if (intro < 1) { deck(A, i); FORMATIONS.top(B, i, La, t, V); from = to = 'top'; pp = intro; }
-      else { FORMATIONS[a](A, i, La, t, V); if (p > 0) FORMATIONS[b](B, i, Lb, t, V); from = a; to = b; pp = p; }
+      FORMATIONS[a](A, i, La, t, V); if (p > 0) FORMATIONS[b](B, i, Lb, t, V); from = a; to = b; pp = p;
       // leave in a wave, not all at once
       const d = hash(i, 3) * .65 + (intro < 1 ? i / N : clamp(.5 - A.p.x / V.w)) * .35;
-      const x = clamp(pp * (1 + S) - d * S), m = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, fly = Math.sin(Math.PI * m);
+      let x = clamp(pp * (1 + S) - d * S), m = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, fly = Math.sin(Math.PI * m);
       let sc = A.s, dim = A.dim, flat = A.flat, zoom = A.zoom;
       e.copy(A.p); q.copy(A.q);
-      if (m > 0) {
+      if (custom) {
+        custom(i, A, B, p, t, V, out); e.copy(out.p); q.copy(out.q); sc = out.s; fly = out.fly; m = out.m;
+        dim += (B.dim - dim) * m; flat = m > .25 ? B.flat : A.flat; zoom += (B.zoom - zoom) * m;
+      } else if (m > 0) {
         e.lerp(B.p, m); const an = hash(i, 4) * TAU;
         e.x += fly * (Math.cos(an) * V.w * .2 - (intro < 1 ? 0 : .6)); e.y += fly * Math.sin(an) * 1.7; e.z += fly * (hash(i, 9) * 5.2 - 1.2);
         q.slerp(B.q, m);
@@ -147,12 +189,15 @@ export class Cards {
       this.b.array.set([flat, zoom, i === V.sel && shown === 'editing' ? wipe : 0, far], j);
     }
     for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.t]) x.needsUpdate = true;
-    const still = (a === 'editing' || a === 'about') && p === 0 ? .25 : 1;
+    const still = a === 'hero' ? 0 : a === 'sig' && p === 0 ? .5 : (a === 'editing' || a === 'about') && p === 0 ? .25 : 1;
+    // signature ink: revealed by the pen, and carried up with the page as the section leaves
+    const ink = this.ink, F = sigFrame(V); ink.visible = st.ink > 0;
+    if (ink.visible) { ink.material.uniforms.uReveal.value = st.ink; ink.scale.setScalar(F.s); ink.position.set(0, F.y + (st.inkY || 0) * 2 * 10 * Math.tan(35 * Math.PI / 360), 0); }
     this.cx = (this.cx ?? 0) + (this.mx * .55 * still - (this.cx ?? 0)) * k * .4; this.cy = (this.cy ?? 0) + (this.my * .35 * still - (this.cy ?? 0)) * k * .4;
     this.cam.position.set(this.cx, this.cy, 10); this.cam.lookAt(0, 0, 0); this.cam.updateMatrixWorld();
-    const busy = Math.sin(Math.PI * clamp(p)) * .16 + (intro < 1 ? Math.sin(Math.PI * intro) * .3 : 0);
+    const busy = a === 'hero' && p === 0 ? 0 : Math.sin(Math.PI * clamp(p)) * .16;
     const calm = Math.max(a === 'editing' || a === 'about' ? 1 - smooth(0, .4, p) : 0, b === 'editing' || b === 'about' ? smooth(.6, 1, p) : 0); this.lens.uniforms.uBase.value = (this.small ? .045 : .06) * (1 - calm);
-    this.lens.uniforms.uV.value = Math.min(.42, busy + Math.abs(this.vel) * .12);
+    this.lens.uniforms.uV.value = a === 'hero' && p === 0 ? 0 : Math.min(.42, busy + Math.abs(this.vel) * .12);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);
   }
 
@@ -164,6 +209,10 @@ export class Cards {
       const D = this._d.set(x, y, 0).applyMatrix4(this.P[i].m).distanceTo(this.cam.position); if (D < best) { best = D; hit = i; }
     }
     return hit;
+  }
+  rectOf(x, y, z, sc) {
+    const d = 10 - z, f = this.h / (2 * d * Math.tan(35 * Math.PI / 360)), w = sc * f, h = w * 1.25;
+    return { x: this.w / 2 + x * f - w / 2, y: this.h / 2 - y * f - h / 2, w, h };
   }
   // Screen rectangle of a card, ignoring its turn
   rect(i) {
