@@ -20,7 +20,8 @@ A panning shot. The giant words are elastic (font width axis) and push each othe
 ## Files
 - `config.js`: contact details, photo list, captions, crop focus. Start here.
 - `formations.js`: where each card sits in each chapter (ring, field, shot arc, net, contact sheet, portrait, ring).
-- `cards.js`: geometry, shaders, flight between formations, lens blur.
+- `cards.js`: geometry, shaders, lens blur; moves cards between formations with `stream.js`.
+- `stream.js`: `stream()`: the one way cards travel between shapes (delay by place in the line, a third in the air, one shared path, paper bend).
 - `main.js`: scroll timeline (`CH`, `FLY`), elastic words, photo viewer, menu.
 - `assets/louarte-wordmark.svg`, `assets/louarte-mark.svg`: the logo.
 

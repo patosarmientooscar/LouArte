@@ -85,7 +85,7 @@ h1,h2,h3{font-weight:inherit}
 /* ---------- Sections: tall wrappers with a sticky stage ---------- */
 main{position:relative;z-index:2}
 .stage{position:sticky;top:0;height:100svh;overflow:hidden}
-.hero{height:calc(100svh + 70vh)}
+.hero{height:calc(100svh + 210vh)}
 .sig{height:400vh}
 .statement{height:230vh}
 .work{height:420vh}

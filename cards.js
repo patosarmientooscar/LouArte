@@ -1,8 +1,8 @@
 // One canvas, one draw call for all the cards, one lens pass on top.
 import * as THREE from './vendor/three.module.min.js';
-import { N, FORMATIONS, TRANSITIONS, SIG, sigFrame, pose, hash, clamp, smooth } from './formations.js';
+import { N, FORMATIONS, TRANSITIONS, SIG, sigFrame, pose, clamp, smooth } from './formations.js';
+import { streamArc } from './stream.js';
 
-const TAU = Math.PI * 2;
 
 // Rounded 4:5 card as real geometry, so edges stay clean when it turns and bends
 function cardGeometry(R = .055, C = 4, M = 10) {
@@ -26,7 +26,7 @@ const VERT = `
 in vec4 aM0,aM1,aM2; in vec4 aA; in vec4 aB; in vec2 aSq; in vec3 aT; out vec2 vT;   // aT: portrait column, row, square corners  | aA: layer, blur, bend, dim   aB: flat, zoom, wipe, light
 out vec2 vUv; flat out float vLayer; out vec4 vFx; out vec3 vGrade; out float vLit;
 void main(){
-  vec3 p=vec3(mix(position.xy,aSq,aT.z),0.); p.z+=aA.z*(p.x*p.x*1.1+p.y*p.x*.8-.1);
+  vec3 p=vec3(mix(position.xy,aSq,aT.z),0.); p.z+=aA.z*(p.x*p.x*1.4-.12);
   vec4 h=vec4(p,1.); vec3 w=vec3(dot(aM0,h),dot(aM1,h),dot(aM2,h));
   vUv=vec2(p.x+.5,p.y/1.25+.5); vT=aT.xy; vLayer=aA.x; vFx=vec4(aA.y,aA.w,aB.y,aB.w); vGrade=vec3(aB.x,aB.z,0.); vLit=aB.w;
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
@@ -53,7 +53,7 @@ precision highp float; uniform sampler2D uT; uniform vec2 uRes; uniform float uV
 float n(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){
   vec2 d=vUv-.5; vec2 a=d*vec2(min(uRes.x/uRes.y,1.6),1.); float r=length(a);
-  float k=smoothstep(.36,1.0,r)*uBase+smoothstep(.1,.9,r)*uV;
+  float k=smoothstep(.5,1.05,r)*(uBase+uV);
   if(k<.0015){o=texture(uT,vUv);return;}
   vec3 c=vec3(0.),w=vec3(0.); float al=0.; float j=n(gl_FragCoord.xy)-.5;
   for(int i=0;i<SAMPLES;i++){
@@ -155,36 +155,33 @@ export class Cards {
 
   // st: { a, b, p, La, Lb, wipe, ink }  — between formation a and b, p in 0..1
   frame(st, t, dt, layers) {
-    const { V } = this, { a, b, p, La, Lb, wipe } = st, intro = 1, e = this._e, s = this._s, q = this._q, ax = this._ax;
-    const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, fly: 0, m: 0 };
-    const S = .55, k = 1 - Math.exp(-dt * 10);
+    const { V } = this, { a, b, p, La, Lb, wipe } = st, e = this._e, s = this._s, q = this._q, n = this._ax;
+    const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, fly: 0, m: 0, bend: 0 };
+    const k = 1 - Math.exp(-dt * 10), cam = this.cam.position, pv = this._pv ??= new THREE.Vector3(), speed = clamp(Math.abs(this.vel));
     for (let i = 0; i < N; i++) {
-      const c = this.P[i]; let A = c.a, B = c.b, from, to, pp;
-      A.dim = A.flat = A.sq = 0; A.zoom = 1; B.dim = B.flat = B.sq = 0; B.zoom = 1;
-      FORMATIONS[a](A, i, La, t, V); if (p > 0) FORMATIONS[b](B, i, Lb, t, V); from = a; to = b; pp = p;
-      // leave in a wave, not all at once
-      const d = hash(i, 3) * .65 + (intro < 1 ? i / N : clamp(.5 - A.p.x / V.w)) * .35;
-      let x = clamp(pp * (1 + S) - d * S), m = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, fly = Math.sin(Math.PI * m);
-      let sc = A.s, dim = A.dim, flat = A.flat, zoom = A.zoom;
+      const c = this.P[i], A = c.a, B = c.b;
+      A.dim = A.flat = A.sq = A.bend = 0; A.zoom = 1; B.dim = B.flat = B.sq = B.bend = 0; B.zoom = 1;
+      FORMATIONS[a](A, i, La, t, V); if (p > 0) FORMATIONS[b](B, i, Lb, t, V);
+      let sc = A.s, dim = A.dim, flat = A.flat, zoom = A.zoom, m = 0, bend = A.bend;
       e.copy(A.p); q.copy(A.q);
-      if (custom) {
-        custom(i, A, B, p, t, V, out); e.copy(out.p); q.copy(out.q); sc = out.s; fly = out.fly; m = out.m;
+      if (p > 0) {
+        // one line: a card's delay depends only on its place in it (custom paths keep their own shape)
+        if (custom) { out.bend = undefined; custom(i, A, B, p, t, V, out); if (out.bend === undefined) out.bend = out.fly * .6; }
+        else streamArc(out, i, N, A, B, p);
+        e.copy(out.p); q.copy(out.q); sc = out.s; m = out.m; bend = out.bend;
         dim += (B.dim - dim) * m; flat = m > .25 ? B.flat : A.flat; zoom += (B.zoom - zoom) * m;
-      } else if (m > 0) {
-        e.lerp(B.p, m); const an = hash(i, 4) * TAU;
-        e.x += fly * (Math.cos(an) * V.w * .2 - (intro < 1 ? 0 : .6)); e.y += fly * Math.sin(an) * 1.7; e.z += fly * (hash(i, 9) * 5.2 - 1.2);
-        q.slerp(B.q, m);
-        ax.set(.35 * (hash(i, 10) - .5), 1, .5 * (hash(i, 11) - .5)).normalize();
-        this._qq ??= new THREE.Quaternion(); q.multiply(this._qq.setFromAxisAngle(ax, TAU * m * (intro < 1 ? 1 : (hash(i, 12) > .5 ? 1 : -1))));
-        sc += (B.s - sc) * m; dim += (B.dim - dim) * m; flat = m > .25 ? B.flat : A.flat; zoom += (B.zoom - zoom) * m;
       }
-      const shown = m > .25 ? to : from; c.layer = layers[shown][i]; c.s = sc;
+      const shown = m > .25 ? b : a; c.layer = layers[shown][i]; c.s = sc;
       c.hov += ((this.hover === i ? 1 : 0) - c.hov) * k;
       if (c.hov > .001) { e.z += c.hov * .35; sc *= 1 + c.hov * .07; }
       c.m.compose(e, q, s.set(sc, sc, sc)); const E = c.m.elements, j = i * 4;
       for (const [at, r] of [[this.m0, 0], [this.m1, 1], [this.m2, 2]]) { const ar = at.array; ar[j] = E[r]; ar[j + 1] = E[r + 4]; ar[j + 2] = E[r + 8]; ar[j + 3] = E[r + 12]; }
-      const depth = clamp((-e.z - 3) / 6), near = clamp((e.z - 3.4) / 3.5), far = 1 - clamp((-e.z - 1) / 14) * .25;
-      this.a.array.set([c.layer, fly * 1.1 + depth * 1.6 + near * 3, (fly * .55 + clamp(this.vel * .25, -.22, .22)) * (hash(i, 13) > .5 ? 1 : -1), dim], j);
+      // blur only where a lens would lose it: very close to the camera, seen edge-on, or at the edge of the frame
+      n.set(0, 0, 1).applyQuaternion(q); const face = Math.abs(n.dot(pv.subVectors(cam, e).normalize()));
+      pv.copy(e).project(this.cam);
+      const near = clamp((e.z - 3.2) / 3.2), edgeOn = 1 - smooth(.1, .42, face), rim = smooth(.78, 1.08, Math.max(Math.abs(pv.x), Math.abs(pv.y)));
+      const far = 1 - clamp((-e.z - 1) / 14) * .25;
+      this.a.array.set([c.layer, near * 3 + edgeOn * 1.6 + rim * 1.4, bend * (.42 + speed * .25), dim], j);
       const sq = A.sq * (1 - clamp(m * 4)) + B.sq * clamp(m * 4 - 3); if (sq > 0) this.a.array[j + 2] *= 1 - sq; this.t.array.set([i % 6, Math.floor(i / 6), sq], i * 3);
       this.b.array.set([flat, zoom, i === V.sel && shown === 'editing' ? wipe : 0, far], j);
     }
@@ -195,9 +192,8 @@ export class Cards {
     if (ink.visible) { ink.material.uniforms.uReveal.value = st.ink; ink.scale.setScalar(F.s); ink.position.set(0, F.y + (st.inkY || 0) * 2 * 10 * Math.tan(35 * Math.PI / 360), 0); }
     this.cx = (this.cx ?? 0) + (this.mx * .55 * still - (this.cx ?? 0)) * k * .4; this.cy = (this.cy ?? 0) + (this.my * .35 * still - (this.cy ?? 0)) * k * .4;
     this.cam.position.set(this.cx, this.cy, 10); this.cam.lookAt(0, 0, 0); this.cam.updateMatrixWorld();
-    const busy = a === 'hero' && p === 0 ? 0 : Math.sin(Math.PI * clamp(p)) * .16;
     const calm = Math.max(a === 'editing' || a === 'about' ? 1 - smooth(0, .4, p) : 0, b === 'editing' || b === 'about' ? smooth(.6, 1, p) : 0); this.lens.uniforms.uBase.value = (this.small ? .045 : .06) * (1 - calm);
-    this.lens.uniforms.uV.value = a === 'hero' && p === 0 ? 0 : Math.min(.42, busy + Math.abs(this.vel) * .12);
+    this.lens.uniforms.uV.value = Math.min(.3, Math.abs(this.vel) * .12);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);
   }
 

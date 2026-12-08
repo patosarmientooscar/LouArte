@@ -2,6 +2,7 @@
 // Units: the visible height at z = 0 is about 6.3. A card is 1 wide and 1.25 tall.
 import { Vector3, Quaternion, Euler } from './vendor/three.module.min.js';
 import { build, penAt } from './signature.js';
+import { Path, stream, pageQuat, timing, launch } from './stream.js';
 
 export const N = 48;
 export const SIG = build();
@@ -12,7 +13,7 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mod = (a, n) => ((a % n) + n) % n;
 const edge = (u, w) => smooth(0, w, u) * smooth(0, w, 1 - u);
-export const pose = () => ({ p: new Vector3(), q: new Quaternion(), s: 1, dim: 0, flat: 0, zoom: 1, sq: 0 });
+export const pose = () => ({ p: new Vector3(), q: new Quaternion(), s: 1, dim: 0, flat: 0, zoom: 1, sq: 0, bend: 0 });
 
 const tiltHero = new Quaternion(), tiltFloor = new Quaternion();
 
@@ -82,12 +83,59 @@ export function sigOrbit(o, i, L, t, V) {
     : { r: Math.min(5.1, V.w * .42), y: sigFrame(V).y - .05, tiltX: .3, tiltZ: -.05, s: .86, yaw: 0 });
 }
 
+// ---------- hero: the photo becomes a card, the others unroll from behind it and close into a ring ----------
+// The hero's hold is 2.1 screens: the ring takes the first 1.5, then it just turns.
+export const HERO_FORM = 1.5 / 2.1, HAND = .2;
+export const heroForm = L => clamp(L / HERO_FORM);            // 0..1: photo -> card (0..HAND), then the ribbon
+export const ribbonAt = L => clamp((heroForm(L) - HAND) / (1 - HAND));
+const AIR = 1 / 3, SLOT = TAU / N, TM = timing(0, N, AIR), FAN = .52;
+// Ring: about 55% of the screen wide, cards about a third of the screen tall; camera a little above
+// (z: how far back the ring sits; sizes are measured on screen, so they are scaled up for it)
+const ringSize = V => {
+  const z = V.tall ? -.6 : -1.4, k = (10 - z) / 10;
+  return V.tall ? { s: Math.min(1.3, V.w * .34) * k, R: V.w * .27 * k, tilt: .72, z, y: -.2 }
+    : { s: 1.4 * k, R: Math.max(1.3, (.275 * V.w - .7) * k), tilt: .4, z, y: .05 };
+};
+const herm = (o, p0, t0, p1, t1, u) => { const u2 = u * u, u3 = u2 * u; return o.set(0, 0, 0).addScaledVector(p0, 2 * u3 - 3 * u2 + 1).addScaledVector(t0, u3 - 2 * u2 + u).addScaledVector(p1, 3 * u2 - 2 * u3).addScaledVector(t1, u3 - u2); };
+let RG = null;
+function ringGeo(V) {
+  if (RG && RG.w === V.w && RG.tall === V.tall) return RG;
+  const H = heroCard(V), r = ringSize(V), T = new Quaternion().setFromEuler(new Euler(r.tilt, 0, 0)), C = new Vector3(H.x, (V.tall ? 0 : H.y) + r.y, H.z + r.z);
+  const up = new Vector3(0, 1, 0).applyQuaternion(T), aE = Math.PI * .18, R = r.R, sz = r.s, pts = [];
+  // the ribbon: up out of the top of the photo, an arch over the back, and down into the ring where it is still open
+  const W = [
+    [new Vector3(0, .1, -.15), new Vector3(0, 1, -.3).multiplyScalar(sz * 1.8)],
+    [new Vector3(R * .5, sz * 1.15, -R * 1.05), new Vector3(1, 0, .3).multiplyScalar(R * 1.7)],
+    [new Vector3(R * 1.38, sz * .5, -R * .12), new Vector3(-.1, -.45, 1).multiplyScalar(R * 1.3)],
+    [new Vector3(Math.cos(aE) * R, 0, Math.sin(aE) * R), new Vector3(-Math.sin(aE), 0, Math.cos(aE)).multiplyScalar(R * 1.4)],
+  ];
+  const tmpv = new Vector3();
+  for (let k = 0; k < W.length - 1; k++) for (let j = 0; j < 120; j++) pts.push(herm(tmpv, W[k][0], W[k][1], W[k + 1][0], W[k + 1][1], j / 120).clone());
+  pts.push(W[W.length - 1][0].clone());
+  for (const p of pts) p.applyQuaternion(T).add(C);
+  const path = new Path(pts), v1 = clamp(R * SLOT * (TM.dur / TM.step) / path.length, 0, 2.2);
+  RG = { w: V.w, tall: V.tall, T, C, up, aE, path, ease: launch(v1, 1), ...r };
+  return RG;
+}
+const dA = pose(), dB = pose(), tv = new Vector3();
+// a place in the ring: pages of an open book around the centre
+function slot(o, l, phi, R) {
+  const th = R.aE + phi - l * SLOT;
+  o.p.set(Math.cos(th) * R.R, 0, Math.sin(th) * R.R).applyQuaternion(R.T).add(R.C);
+  tv.set(-Math.sin(th), 0, Math.cos(th)).applyQuaternion(R.T); pageQuat(o.q, tv, R.up, FAN); o.s = R.s;
+}
+// how far the ring has turned: one slot for every card that has landed, so each one lands at the same place
+const turned = P => clamp((P - TM.dur) / TM.step, 0, N - 1) * SLOT;
+export function heroRingPose(o, i, L, V) {
+  const R = ringGeo(V), P = ribbonAt(L), l = i === 0 ? N - 1 : i - 1, H = heroCard(V), k = smooth(0, .22, P), ds = H.s + (R.s - H.s) * k;
+  dA.p.set(H.x, H.y + (R.C.y - H.y) * k, H.z + (R.C.z - H.z) * k); if (i) dA.p.z -= .05 + l * .003; dA.q.identity(); dA.s = ds;
+  slot(dB, l, turned(P) + (V.spin || 0), R);
+  stream(o, l, N, dA, dB, R.path, P, { air: AIR, ease: R.ease, up: R.up, fan: FAN, leave: .14, land: .12, turn: .2, grow: .5, mid: .56 });
+}
+
 export const FORMATIONS = {
-  hero(o, i, L, t, V) {
-    const H = heroCard(V);
-    if (i < 5) { o.p.set(H.x, H.y, H.z - i * .06); o.q.identity(); o.s = H.s * (i ? .97 : 1); }
-    else sigRest(o, i, t, V);
-  },
+  // The photo becomes card 0; the others unroll from behind it and close into the first ring
+  hero(o, i, L, t, V) { heroRingPose(o, i, L, V); },
   // L: 0..1 over the sticky signature. The pen writes from .03 to .7, then the cards settle into orbit.
   sig(o, i, L, t, V) {
     const w = clamp((L - .03) / .67), pull = smooth(PULL[i], PULL[i] + .07, w);
@@ -193,13 +241,6 @@ const hermite = (o, p0, v0, p1, v1, s) => {
 };
 const ZERO = new Vector3();
 export const TRANSITIONS = {
-  // The photo is card 0; the other four slide out from behind it
-  'hero>sig'(i, A, B, p, t, V, out) {
-    const d = i === 0 ? 0 : i < 5 ? .06 + (i - 1) * .07 : .2, k = ease(clamp((p - d) / (1 - d - .05)));
-    out.p.lerpVectors(A.p, B.p, k); out.q.slerpQuaternions(A.q, B.q, k); out.s = A.s + (B.s - A.s) * k;
-    if (i > 0 && i < 5) out.p.z -= Math.sin(Math.PI * k) * .9;
-    out.fly = Math.sin(Math.PI * k) * .35; out.m = k;
-  },
   // The circle opens like a sling: one by one the cards let go along the ring and are thrown to the right
   'sig>statement'(i, A, B, p, t, V, out) {
     const r = .04 + ((i * 7) % N) / N * .42, s = clamp((p - r) / (1 - r)), k = 1 - Math.pow(1 - s, 2.2);

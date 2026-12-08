@@ -1,6 +1,6 @@
 import { CONFIG, PHOTOS, HERO } from './config.js';
 import { Cards } from './cards.js';
-import { N, SIG, heroCard, clamp, smooth } from './formations.js';
+import { N, SIG, heroCard, heroForm, HAND, clamp, smooth } from './formations.js';
 import { outline } from './signature.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -175,7 +175,7 @@ async function run() {
     }
     const cur = heroImgs[front], h = HERO[heroAt];
     if (shutter >= 0) { // focal-plane shutter: a dark band sweeps down, the new frame follows it
-      shutter += dt / .62; const q = clamp(shutter), s = q * q * (3 - 2 * q), b = .16, nxt = heroImgs[1 - front], nh = HERO[(heroAt + 1) % HERO.length];
+      shutter += dt / .8; const q = clamp(shutter), s = q * q * (3 - 2 * q), b = .16, nxt = heroImgs[1 - front], nh = HERO[(heroAt + 1) % HERO.length];
       nxt.style.visibility = 'visible'; placeHero(nxt, nh, 0, W, H, 0);
       nxt.style.clipPath = `inset(0 0 ${((1 - clamp(s * (1 + b) - b)) * 100).toFixed(2)}% 0)`;
       cur.style.clipPath = `inset(${(clamp(s * (1 + b)) * 100).toFixed(2)}% 0 0 0)`;
@@ -196,16 +196,26 @@ async function run() {
     shade.style.opacity = 1 - smooth(.05, .5, e);
   }
 
-  let state = null, prev = 0, clock = 0, last = '';
+  let state = null, prev = 0, clock = 0, last = '', spin = 0, spinV = 0;
   function tick(ms) {
     requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
     gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
 
-    // hero photo is in the page until the hero's own hold ends, then card 0 has it
-    const inHero = st.a === 'hero' && st.p === 0, e = inHero ? st.La : 1;
-    if (inHero || !heroOff) { heroPhoto.style.opacity = inHero ? '' : 0; heroOff = !inHero; hero(dt, e, inHero); }
-    setLogo(inHero ? smooth(0, .85, st.La) : 1);
+    // the hero photo shrinks into a card in the page; once it is card-sized, card 0 in the canvas has it
+    const inHero = st.a === 'hero' && st.p === 0, ef = inHero ? heroForm(st.La) : 1, e = clamp(ef / HAND), dom = inHero && e < 1;
+    if (dom || !heroOff) { heroPhoto.style.opacity = dom ? '' : 0; heroOff = !dom; hero(dt, e, inHero); }
+    setLogo(smooth(0, 1, e));
+
+    // the ring never stops turning once it is closed; scrolling adds speed, then it eases back.
+    // While it forms (or unforms) it settles to a whole turn, so every card lands where the ribbon meets it.
+    if (st.a === 'hero' && (st.p > 0 || ef >= 1)) {
+      spinV += (.16 + Math.min(1.1, Math.abs(lenis.velocity) * .022) - spinV) * (1 - Math.exp(-dt * 2.2));
+      spin = (spin + spinV * dt) % (Math.PI * 2);
+    } else {
+      spinV = 0; const to = spin > Math.PI ? Math.PI * 2 : 0; spin += (to - spin) * (1 - Math.exp(-dt * 5)); if (Math.abs(to - spin) < 1e-4) spin = 0;
+    }
+    gl.V.spin = spin;
     setNav(owner[st.p > .5 ? st.b : st.a] || null);
 
     // signature: the pen follows the scroll; the ink leaves with the page
