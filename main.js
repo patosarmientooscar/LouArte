@@ -63,28 +63,37 @@ function fitType() {
   // every capital's box (area px), so the layout can count how much of the heading a player hides
   const capH = mt.actualBoundingBoxAscent, fa = mt.fontBoundingBoxAscent, bh = 0, cr = document.createRange(); HG.letters = [];
   for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
-    const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top - y0 + fa - capH - bh, r.right, r.top - y0 + fa - bh, tn.data[i].toUpperCase()]); } }
-  HG.key = W + 'x' + H + ':' + fs.toFixed(1); claimMask(fs);
+    const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top - y0 + fa - capH - bh, r.right, r.top - y0 + fa - bh, tn.data[i].toUpperCase(), (el === wf ? 0 : 2) + (i > tn.data.indexOf(' ') ? 1 : 0)]); } }
+  HG.fs = fs; HG.key = W + 'x' + H + ':' + fs.toFixed(1); claimMask(fs);
 }
 
-/* ---------- the heading's finish: colours of the photo, a light that crosses it, print grain ---------- */
-// The letters are a vector stencil (set once per size). Behind it everything moves by transform and opacity only, so it costs nothing
-const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $('.cg'); let rows = [];   // rows: top and height of each line of capitals, inside the stencil
+/* ---------- the heading's finish: the gold of "legendary" ---------- */
+// Two still canvases with the same gold, drawn once per size. .claim-fx: the letters and their shadow, behind the athlete.
+// .claim-edge: the edge of the letters and a light veil inside, in front of the athlete. Over the letters it is the same colour and cannot be seen;
+// over the athlete it is all that is left of them, so the heading can always be read
+const fx = $('.claim-fx'), edge = $('.claim-edge');
 let maskKey = '';
 function claimMask(fs) {
   if (maskKey === HG.key) return; maskKey = HG.key;
-  const L = HG.letters; if (!L.length) return; const d = Math.min(devicePixelRatio || 1, 2), x0 = Math.min(...L.map(l => l[0])) - 40, x1 = Math.max(...L.map(l => l[2])) + 40, y0 = Math.min(...L.map(l => l[1])) - 40, y1 = Math.max(...L.map(l => l[3])) + 40, w = x1 - x0, h = y1 - y0;
-  const c = document.createElement('canvas'); c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'); x.scale(d, d); x.font = `400 ${fs}px ${DISPLAY()}`; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
-  const letters = () => { for (const l of L) x.fillText(l[4], l[0] - x0, l[3] - y0); };
-  rows = [...new Set(L.map(l => Math.round(l[1])))].map(t => { const l = L.find(q => Math.round(q[1]) === t); return [l[1] - y0, l[3] - l[1]]; }); gild();
-  $('#claim-cut').innerHTML = L.map(l => `<text x="${(l[0] - x0).toFixed(2)}" y="${(l[3] - y0).toFixed(2)}">${l[4]}</text>`).join(''); $('#claim-cut').style.fontSize = fs + 'px';
-  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 6 * d; letters(); fxShadow.replaceChildren(c);
-  for (const el of [fx, fxShadow]) { el.style.left = x0 + 'px'; el.style.top = y0 + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; }
+  const L = HG.letters; if (!L.length) return; const d = Math.min(devicePixelRatio || 1, 2), x0 = Math.min(...L.map(l => l[0])) - 40, x1 = Math.max(...L.map(l => l[2])) + 40, y0 = Math.min(...L.map(l => l[1])) - 40, y1 = Math.max(...L.map(l => l[3])) + 50, w = x1 - x0, h = y1 - y0;
+  const tops = [...new Set(L.map(l => Math.round(l[1])))], cap = L[0][3] - L[0][1], t = clamp(fs * GOLD.edge, 1.7, 4);
+  const sheet = (c, s) => { c.width = Math.round(w * s); c.height = Math.round(h * s); const x = c.getContext('2d'); x.setTransform(s, 0, 0, s, 0, 0); x.font = `400 ${fs}px ${DISPLAY()}`; x.lineJoin = 'miter'; x.miterLimit = 3; return x; };
+  const text = (x, f) => { for (const l of L) x[f](l[4], l[0] - x0, l[3] - y0); }, put = (x, c, mode, a = 1) => { x.globalCompositeOperation = mode; x.globalAlpha = a; x.drawImage(c, 0, 0, w, h); x.globalAlpha = 1; };
+  for (const c of [fx, edge]) { c.style.left = x0 + 'px'; c.style.top = y0 + 'px'; c.style.width = w + 'px'; c.style.height = h + 'px'; }
+  // the golden letters, once; then their shadow (soft, so a small one is enough) under them
+  const inked = document.createElement('canvas'), a = sheet(inked, d); tops.forEach((y, i) => gold(a, i ? y - y0 - cap * .05 : 0, i ? h : (tops[1] ?? y1) - y0 - cap * .05, y - y0, cap, w));
+  const glyphs = document.createElement('canvas'); text(sheet(glyphs, d), 'fillText'); put(a, glyphs, 'destination-in');
+  const soft = document.createElement('canvas'), s = sheet(soft, .25); s.shadowColor = 'rgba(0,0,0,.6)'; s.shadowBlur = 7; s.shadowOffsetY = 1.5; s.shadowOffsetX = soft.width * 2; s.translate(-soft.width * 8, 0); text(s, 'fillText');   // only the shadow: the letters themselves fall outside
+  const f = sheet(fx, d); put(f, soft, 'source-over'); put(f, inked, 'source-over');
+  // the edge in front of the athlete: the same golden letters, kept along their outline and, faintly, inside it
+  const e = sheet(edge, d); e.lineWidth = t * 2; text(e, 'strokeText'); put(e, glyphs, 'source-over', GOLD.veil); put(e, inked, 'source-in');
 }
-// colour at the top and the foot of every line of letters, white through the middle. Nothing in it moves
-const pale = c => '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * .42).toString(16).padStart(2, '0')).join('');
-const inkOf = ([deep, hot]) => `linear-gradient(to bottom,${deep} 0%,${hot} 20%,${pale(hot)} 33%,#fff 45%,#fff 55%,${pale(hot)} 67%,${hot} 80%,${deep} 100%)`;
-function gild() { cg.style.backgroundImage = rows.map(() => inkOf(GOLD)).join(','); cg.style.backgroundSize = rows.map(r => `100% ${r[1].toFixed(1)}px`).join(','); cg.style.backgroundPosition = rows.map(r => `0 ${r[0].toFixed(1)}px`).join(','); }
+// the gold of .rb-gold (ribbon.css) for one line of capitals: bands of light and dark that lean, lighter at the top, darker at the foot
+function gold(x, a, b, top, cap, w) {
+  const len = cap * GOLD.band, n = Math.ceil(w / len) + 1, g = x.createLinearGradient(0, top, len * n * .957, top + len * n * .203), s = GOLD.tones;
+  for (let i = 0; i < n; i++) s.forEach(([p, c]) => g.addColorStop(Math.min(1, (i + p) / n), c)); x.fillStyle = g; x.fillRect(0, a, w, b - a);
+  const v = x.createLinearGradient(0, top, 0, top + cap); v.addColorStop(0, 'rgba(255,255,255,.34)'); v.addColorStop(.46, 'rgba(255,255,255,0)'); v.addColorStop(.461, 'rgba(70,38,0,0)'); v.addColorStop(1, 'rgba(70,38,0,.26)'); x.fillStyle = v; x.fillRect(0, a, w, b - a);
+}
 
 /* ---------- hero: photo, heading, the player in front ---------- */
 // Two slots; each has the photo (behind the heading) and its cut-out (in front of it), always with the same transform
@@ -110,9 +119,11 @@ const picture = (u, again = true) => new Promise((ok, no) => { const im = new Im
 function heroLoad(h) { return (IMG[h.id] ||= Promise.all([picture(heroSrc(h)), picture(cutSrc(h)).catch(() => null)]).then(p => { IMG[h.id].pair = p; heroLoaded.add(h.id); return true; }).catch(() => { delete IMG[h.id]; return false; })); }
 // draws photo and athlete of a slot, once per photo and screen size
 function heroDraw(sl, h = sl.h) {
-  const p = IMG[h.id]?.pair; if (!p) return false; const W = heroW(), H = heroH(), d = Math.min(devicePixelRatio || 1, 2), b = heroBox(h, W, H), key = [h.id, W, H, d, b.x.toFixed(1), b.y.toFixed(1), b.k.toFixed(4)].join();
+  const p = IMG[h.id]?.pair; if (!p) return false; const W = heroW(), H = heroH(), d = Math.min(devicePixelRatio || 1, 2), b = heroBox(h, W, H), key = [h.id, W, H, d, b.x.toFixed(1), b.y.toFixed(1), b.k.toFixed(4), HG.key].join();
   if (key === sl.key) return true; sl.h = h; sl.key = key;
-  [sl.img, sl.cut].forEach((c, i) => { const w = Math.round(W * d), hh = Math.round(H * d); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, hh); x.imageSmoothingQuality = 'high'; if (p[i]) x.drawImage(p[i], b.x * d, b.y * d, h.size[0] * b.k * d, h.size[1] * b.k * d); });
+  [sl.img, sl.cut].forEach((c, i) => { const w = Math.round(W * d), hh = Math.round(H * d); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, hh); x.imageSmoothingQuality = 'high'; if (p[i]) x.drawImage(p[i], b.x * d, b.y * d, h.size[0] * b.k * d, h.size[1] * b.k * d);
+    // words that stand in front on this photo: the athlete's layer is open there, and the same athlete is in the photo behind the letters
+    if (i) { x.setTransform(d, 0, 0, d, 0, 0); x.globalCompositeOperation = 'destination-out'; x.font = `400 ${HG.fs}px ${DISPLAY()}`; x.lineWidth = .8; for (const l of HG.letters) if ((isStack() ? h.overM : h.over)?.includes(l[5])) { x.fillText(l[4], l[0], l[3]); x.strokeText(l[4], l[0], l[3]); } x.globalCompositeOperation = 'source-over'; } });
   return true;
 }
 const heroName = (sl, t) => { for (const [k, v] of [['role', 'img'], ['aria-label', t]]) t ? sl.img.setAttribute(k, v) : sl.img.removeAttribute(k); };

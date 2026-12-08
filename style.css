@@ -97,17 +97,13 @@ main{position:relative;z-index:2}
 .hero-claim{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:calc((100vw - 2*var(--pad))/8.71);transform:translateY(-50%);line-height:.9;letter-spacing:.004em;white-space:nowrap;pointer-events:none}
 .claim-line{display:block}
 /* opening: the heading is there at once in white; then the photo comes up behind it and the colours fill the letters */
-.hero-photo,.claim-fx,.claim-shadow{opacity:0}
+.hero-photo,.claim-fx,.claim-edge{opacity:0}
 .hero.plain .hero-stage{background:url(photos/hero/38.webp) 46% 40%/cover}   /* safety net: if a script fails, the photo and the white heading are still there. Never a black screen */
 @media(max-width:820px){.hero-stage,.hero.plain .hero-stage{background:#000 url(photos/hero-m/38.webp) calc(50vw - var(--h)*.5647) 0/auto 100% no-repeat}.hero.up .hero-stage{background:#000}   /* phone: the same photo in the same place before any script runs (config.js, 38: 925/1638) */
   .hero.up .hero-photo{transition:none!important}}
-.hero.up .hero-photo,.hero.up .claim-fx,.hero.up .claim-shadow{opacity:1;transition:opacity .7s var(--ease)}
-.claim-shadow canvas{display:block;width:100%;height:100%}
+.hero.up .hero-photo,.hero.up .claim-fx,.hero.up .claim-edge{opacity:1;transition:opacity .7s var(--ease)}
 .hero.up .hero-claim{color:transparent;transition:color .2s .5s}
-.claim-shadow,.claim-fx{position:absolute;pointer-events:none;background-size:100% 100%}
-.claim-fx{overflow:hidden;clip-path:url(#claim-cut);isolation:isolate}
-.claim-svg{position:absolute}#claim-cut{font-family:var(--display);font-weight:400}
-.cg{position:absolute;inset:0;background-repeat:no-repeat}
+.claim-fx,.claim-edge{position:absolute;pointer-events:none}
 .m-br{display:none}
 .hero-stage::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:150px;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0))}
 .hero-shade{position:absolute;left:0;right:0;bottom:0;height:24%;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,.3) 50%,rgba(0,0,0,0))}
