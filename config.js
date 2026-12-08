@@ -12,19 +12,25 @@ export const CONFIG = {
   hd: true,
   stamp: 116,               // pixels of gallery stamp at the foot of every large photo, cropped away everywhere
   heroEvery: 4000,          // ms each hero photo stays
+  heroSlide: 1100,          // ms the change of photo takes
 };
 
 // Editing: the photo that is picked, cropped and coloured. 'before' empty = the unedited look is simulated from 'after'.
 // To show a real pair, put the unedited file here (same framing as 'after').
 export const EDIT = { id: '37', after: 'photos/full/37.jpg', before: '' };
 
-// Hero: one photo at a time. Focus = which point of the photo stays in frame (percent), on desktop and on a phone.
+// Hero: one photo at a time, its player cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
+// in front of the heading. Values measured on a 1440 x 900 screen, below the white bar:
+//   w    width the photo is shown at          cx  the player's centre in the original photo (x, px)
+//   dy   where the photo's top edge sits       dark  black laid over photo and player alike (0..1)
+//   keep the face and the ball in the original [x0, y0, x1, y1]: never cut by the edge of the screen
+// main.js scales these to every screen and keeps the photo covering it, with the gallery stamp out of view.
 export const HERO = [
-  { id: '38', desk: [50, 18], mob: [46, 30] },
-  { id: '15', desk: [56, 50], mob: [56, 50] },
-  { id: '07', desk: [56, 50], mob: [60, 50] },
-  { id: '12', desk: [38, 50], mob: [38, 50] },
-  { id: '05', desk: [52, 50], mob: [50, 50] },
+  { id: '38', w: 1560, cx: 735, dy: -330, dark: .22, keep: [700, 360, 920, 620] },
+  { id: '57', w: 1560, cx: 740, dy: -745, dark: .35, keep: [580, 820, 900, 1090] },
+  { id: '15', w: 1900, cx: 905, dy: -100, dark: .22, keep: [830, 210, 1010, 370] },
+  { id: '05', w: 1700, cx: 690, dy: -15, dark: .22, keep: [540, 150, 930, 540] },
+  { id: '07', w: 1900, cx: 895, dy: -100, dark: .22, keep: [860, 200, 1040, 380] },
 ];
 
 // id = photo number, x/y = what to keep in frame when a photo is cropped to a 4:5 card (percent).

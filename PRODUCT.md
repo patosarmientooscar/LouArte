@@ -1,6 +1,6 @@
 # LouArte
 
-Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Source of truth: "LouArte: complete build prompt" (December 2026), which replaced the earlier redesign prompt.
+Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Source of truth: "LouArte: complete build prompt" (December 2026), amended by "LouArte update: hero, fonts, How we work" (LouArte-update/PROMPT.md), which wins where they differ.
 
 ## Who and what
 - Lourenço Duarte Fernandes, from Lisbon, Portugal, based in Connecticut.
@@ -19,8 +19,10 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 
 ## Visual constraints from the brief
 - Black #000 and white #fff only; other colour comes from the photos and the paint. Every colour a CSS variable.
-- Anybody 800 with its width axis for the logo and headings; Instrument Sans for text, 18-20 px on desktop. Not Inter, Roboto or Arial.
+- Anton (one weight, capitals, never fake bold) for the logo and headings; Sofia Sans Extra Condensed for lighter titles (600) and all text (400-500), 22-24 px on desktop, 20 on a phone. Not Inter, Roboto or Arial.
+- Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; at most about two letters hidden.
+- "How we work" (before, during and after the game) replaces "You'll feel like you were there". The signature section is gone.
 - Split sections: a solid text half against a full-bleed photo half, a hard vertical line between them (photos on top 52% on a phone).
-- Sentence case. No labels above headings, no numbered sections, no arrows in buttons, no emoji.
+- Sentence case in text; headings set in capitals by the font styling. No labels above headings, no numbered sections, no arrows in buttons, no emoji.
 - Navigation: a solid white bar, full width, 84 px (64 on a phone), no shadow or rounding; LouArte on the left at a fixed size.
 - Sport paint colours only in the paint strokes: football #0a5bd3 + white, basketball #f2601d + deep burnt orange, volleyball #ffb81c + royal blue.

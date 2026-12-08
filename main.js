@@ -1,7 +1,6 @@
 import { CONFIG, PHOTOS, HERO, EDIT } from './config.js';
 import { Cards } from './cards.js';
-import { N, MAXP, SIG, SEL, PICK, visitAt, edLayout, heroCard, heroForm, ribbonAt, HAND, clamp, smooth, ease, photoHalf } from './formations.js';
-import { outline } from './signature.js';
+import { N, MAXP, SEL, PICK, visitAt, edLayout, heroCard, heroForm, clamp, smooth, ease, photoHalf } from './formations.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
@@ -13,6 +12,9 @@ const cardUrl = p => CONFIG.hd ? `photos/card/${p.id}.webp` : `photos/${p.id}.we
 const lerp = (a, b, k) => a + (b - a) * k;
 const barH = () => innerWidth <= 820 ? 64 : 84;
 const isStack = () => innerWidth <= 820;
+// the two families, read from style.css (--display, --text) so the heading font changes in one place
+const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(), TEXT = () => getComputedStyle(root).getPropertyValue('--text').trim();
+const soft = x => (1 - Math.cos(Math.PI * clamp(x))) / 2;   // very soft in and out, no overshoot
 
 /* ---------- contact: other ways to reach him, and the form ---------- */
 $('.year').textContent = new Date().getFullYear();
@@ -85,16 +87,26 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && mb.getAttribute('ar
 const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scrollWidth, el.offsetHeight]; };
 function fitType() {
   const W = root.clientWidth, H = innerHeight, pad = parseFloat(getComputedStyle($('.hero-foot')).left), st = isStack();
-  // "Capturing greatness": one line between the margins (two on a phone)
-  const claim = $('.claim-line'), cl = $('.hero-claim'); cl.style.fontSize = '100px';
-  const rg = document.createRange(); rg.selectNodeContents(claim); const cw = st ? Math.max(...[...rg.getClientRects()].map(r => r.width)) : rg.getBoundingClientRect().width;
-  cl.style.fontSize = Math.min(100 * (W - 2 * pad) / cw, st ? 130 : 260) + 'px';
-  // the wall heading: three or four lines filling its half
-  const wh = $('.wall-h'), win = wh.parentElement, iw = win.clientWidth, ih = win.clientHeight;
-  let lo = 30, hi = 260; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; wh.style.fontSize = m + 'px'; const ok = wh.scrollWidth <= iw + 1 && wh.offsetHeight + $('.wall-p').offsetHeight + 40 <= ih && wh.getClientRects().length && lines(wh) <= 4; if (ok) lo = m; else hi = m; }
-  wh.style.fontSize = lo + 'px';
+  // "Built for the moment": one line between the margins; on a phone two lines, the longer one as wide as the screen allows
+  const cl = $('.hero-claim'), wf = $('.w-for'), wt = $('.w-the'); cl.style.transform = 'none'; cl.style.fontSize = '100px';
+  const rg = document.createRange(); rg.selectNodeContents($('.claim-line'));
+  const cw = st ? Math.max(wf.getBoundingClientRect().width, wt.getBoundingClientRect().width) : rg.getBoundingClientRect().width;
+  const fs = Math.min(100 * (W - 2 * pad) / cw, st ? 220 : 320); cl.style.fontSize = fs + 'px';
+  // centre the capitals (not the line box) on the middle of the area below the bar
+  const cx = (fitType.cv ??= document.createElement('canvas')).getContext('2d'); cx.font = `400 ${fs}px ${DISPLAY()}`;
+  const mt = cx.measureText('BUILT FOR THE MOMENT'), lh = parseFloat(getComputedStyle(cl).lineHeight), n = st ? 2 : 1;
+  const base = (lh - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent, capTop = base - mt.actualBoundingBoxAscent;
+  cl.style.transform = `translate3d(0,${(-(capTop + base + (n - 1) * lh) / 2).toFixed(1)}px,0)`;
+  // where the player stands: in the gap between "for" and "the" (a phone breaks the line there, so the middle)
+  const a = wf.getBoundingClientRect(), b = wt.getBoundingClientRect();
+  HG.x = st ? W / 2 : (a.right + b.left) / 2; HG.y = (innerHeight - barH()) / 2;
+  // every capital's box (area px), so the layout can count how much of the heading a player hides
+  const capH = mt.actualBoundingBoxAscent, fa = mt.fontBoundingBoxAscent, bh = barH(), cr = document.createRange(); HG.letters = [];
+  for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
+    const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top + fa - capH - bh, r.right, r.top + fa - bh]); } }
+  HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear();
   // his name on three lines, filling the white half without pushing the text out
-  const ah = $('.about-h'), ain = ah.parentElement; lo = 24; hi = 240;
+  const ah = $('.about-h'), ain = ah.parentElement; let lo = 24, hi = 240;
   for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.fontSize = m + 'px'; const ok = ah.scrollWidth <= ain.clientWidth + 1 && (st || ain.scrollHeight <= ain.clientHeight + 1); /* a phone scrolls the text instead */ if (ok) lo = m; else hi = m; }
   ah.style.fontSize = lo + 'px';
   // the contact heading: very big, two lines
@@ -107,35 +119,90 @@ function fitType() {
     h.style.fontSize = '100px'; r.selectNodeContents(h); h.style.fontSize = Math.min(100 * inner / r.getBoundingClientRect().width, li.clientHeight * .42) + 'px';
   }
 }
-function lines(el) { const r = document.createRange(); r.selectNodeContents(el); const ys = new Set([...r.getClientRects()].map(q => Math.round(q.top))); return ys.size; }
 
-/* ---------- hero photos ---------- */
-const heroImgs = $$('.hero-img'), heroPhoto = $('.hero-photo'), pauseBtn = $('.hero-pause'), ring = $('.ring');
-const heroSrc = h => CONFIG.hd ? `photos/full/${h.id}.jpg` : `photos/${h.id}.webp`;
+/* ---------- hero: photo, heading, the player in front ---------- */
+// Two slots; each has the photo (behind the heading) and its cut-out (in front of it), always with the same transform
+const HG = { x: 0, y: 0 };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
+const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j] }));
+const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring'), claimEl = $('.hero-claim');
+const heroSrc = h => CONFIG.hd ? `photos/full/${h.id}.jpg` : `photos/${h.id}.webp`, cutSrc = h => `photos/front/front-${h.id}.webp`;
 const stampOf = im => CONFIG.hd ? CONFIG.stamp * im.naturalWidth / 1600 : 0;
 // cover a W x H box with the photo (gallery stamp pushed out below), keeping focus point f (percent) in frame
 function cover(im, W, H, f, zoom = 1) {
   const w = im.naturalWidth, h = im.naturalHeight - stampOf(im), k = Math.max(W / w, H / h) * zoom;
   return { x: (W - w * k) * f[0] / 100, y: (H - h * k) * f[1] / 100, k };
 }
-let heroAt = 0, heroClock = 0, shutter = -1, paused = false;
-heroImgs[0].alt = byId[HERO[0].id].alt; heroImgs[1].alt = '';
+// Where a hero photo sits on a W x H area: the values in HERO are for 1440 x 816; the player keeps his size next to the
+// heading and stands in its gap; the photo always covers the area, the stamp stays below it, face and ball stay in view
+function heroBox(h, im, W, H) {
+  const id = h.id + '|' + W + 'x' + H + '|' + HG.key, memo = heroFit.get(id); if (memo) return memo;
+  const A = CUTA[h.id], nw = A ? A.nw : im.naturalWidth || 1600, ch = (A ? A.nh : im.naturalHeight || 900) - (CONFIG.hd ? CONFIG.stamp * nw / 1600 : 0), kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
+  const k0 = Math.max(kr * W / 1440, W / nw, H / ch), Py = (816 / 2 - h.dy) / kr;
+  // the allowed range at scale k: the photo covers the area (stamp below it), face and ball inside it
+  const [x0, y0, x1, y1] = h.keep, m = 14, foot = isStack() ? 120 : 90;
+  // covering the area always wins; inside that, face and ball stay in view (or as close to it as the crop allows)
+  const one = (v, ca, cb, ka, kb) => clamp(ka <= kb ? clamp(v, ka, kb) : (ka + kb) / 2, ca, cb);
+  const axis = (ca, cb, ka, kb) => { const a = Math.max(ca, ka), b = Math.min(cb, kb); return a <= b ? [a, b] : [one(0, ca, cb, ka, kb), one(0, ca, cb, ka, kb)]; };
+  const range = k => [...axis(W - nw * k, 0, m - x0 * k, W - m - x1 * k), ...axis(H - ch * k, 0, m - y0 * k, H - foot - y1 * k)];
+  const place = k => [one(HG.x - h.cx * k, W - nw * k, 0, m - x0 * k, W - m - x1 * k), one(HG.y - Py * k, H - ch * k, 0, m - y0 * k, H - foot - y1 * k)];
+  let k = k0, [x, y] = place(k), hd = [];
+  // At most about two letters hidden: count how much of each capital the player covers; if it is too much, find the
+  // nearest placement (and, if it must, a slightly closer crop) that brings it down. Desktop layouts stay as measured;
+  // a phone's two short lines usually need it.
+  if (A && HG.letters?.length) {
+    const hidden = (px, py, k) => { let s = 0; for (const [l, t, r, b] of HG.letters) { let n = 0;
+      for (let a = 0; a < 4; a++) for (let c = 0; c < 5; c++) { const u = ((l + (a + .5) / 4 * (r - l)) - px) / k * A.s | 0, v = ((t + (c + .5) / 5 * (b - t)) - py) / k * A.s | 0;
+        if (u >= 0 && v >= 0 && u < A.w && v < A.h && A.d[v * A.w + u] > 128) n++; }
+      s += n / 20; } return s; };
+    hd = [hidden(x, y, k)];
+    if (hd[0] > HIDE) {
+      let best = null;
+      for (const z of [1, 1.12, 1.25, 1.4]) {
+        const kz = k0 * z; if (z > 1 && ((x1 - x0) * kz > W - 2 * m || (y1 - y0) * kz > H - m - foot)) break;   // closer only while face and ball still fit
+        const [X0, X1, Y0, Y1] = range(kz);
+        for (let cx = X0; cx <= X1 + .1; cx += Math.max(3, (X1 - X0) / 40 || 1)) for (let cy = Y0; cy <= Y1 + .1; cy += Math.max(4, (Y1 - Y0) / 20 || 1)) {
+          const hz = hidden(cx, cy, kz), d = Math.hypot((cx + h.cx * kz - HG.x) / W, (cy + Py * kz - HG.y) / H);
+          const cost = Math.max(0, hz - HIDE + .1) * 4 + Math.max(0, .6 - hz) + d * 1.5 + (z - 1) * 3;
+          if (!best || cost < best[0]) best = [cost, cx, cy, kz];
+          if (Y1 - Y0 < 1) break; }
+      }
+      [, x, y, k] = best; hd.push(hidden(x, y, k));
+    }
+  }
+  const box = { x, y, k, hd }; if (A) heroFit.set(id, box); return box;
+}
+// the cut-outs' alpha, small, for counting hidden letters
+const CUTA = {}, heroFit = new Map(), HIDE = 2.9;   // HIDE: letters' worth of capitals a player may cover (counted by boxes, so partly covered letters add up; the reference layouts measure up to 2.8)
+function readAlpha(h, im) {
+  const s = .125, w = Math.round(im.naturalWidth * s), hh = Math.round(im.naturalHeight * s), c = document.createElement('canvas'); c.width = w; c.height = hh;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, hh); const d = x.getImageData(0, 0, w, hh).data, a = new Uint8Array(w * hh);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; CUTA[h.id] = { w, h: hh, s, d: a, nw: im.naturalWidth, nh: im.naturalHeight }; heroFit.clear();
+}
+const setSrc = (sl, h) => { sl.h = h; if (!sl.img.src.endsWith(heroSrc(h))) sl.img.src = heroSrc(h); if (!sl.cut.src.endsWith(cutSrc(h))) sl.cut.src = cutSrc(h);
+  sl.img.style.filter = sl.cut.style.filter = `brightness(${1 - h.dark})`;   // the same darkening on photo and player: no outline
+  sl.img.decode().catch(() => {}); sl.cut.decode().catch(() => {}); };   // decoded now, off the main thread, not when it first shows
+slots.forEach((sl, j) => setSrc(sl, HERO[j]));
+let heroAt = 0, heroClock = 0, slide = -1, slideDir = 1, paused = false;
+slots[0].img.alt = byId[HERO[0].id].alt;
 pauseBtn.onclick = () => { paused = !paused; pauseBtn.setAttribute('aria-pressed', paused); pauseBtn.setAttribute('aria-label', paused ? 'Play the photos' : 'Pause the photos'); };
-const heroReady = Promise.all(HERO.map(h => { const im = new Image(); im.src = heroSrc(h); return im.decode().catch(() => {}); }));
+// every photo and cut-out decoded before the first change
+// work out every photo's place ahead of time, one per idle moment, so a change of photo never waits for it
+const idle = window.requestIdleCallback || (f => setTimeout(f, 30));
+function warmHero() { const W = innerWidth, H = innerHeight - barH(); HERO.forEach((h, i) => idle(() => heroBox(h, slots[0].img, W, H))); }
+const heroReady = Promise.all(HERO.flatMap(h => [heroSrc(h), cutSrc(h)].map((u, j) => { const im = new Image(); im.src = u; return im.decode().then(() => j && readAlpha(h, im)).catch(() => {}); })));
 
 /* ---------- still version: reduced motion, or no WebGL2 ---------- */
 let lenis = null, gl = null;
 function still() {
   root.classList.add('still');
-  const im = heroImgs[0]; const place = () => { const W = innerWidth, H = innerHeight - barH(), b = cover(im, W, H, H > W ? HERO[0].mob : HERO[0].desk); im.style.transform = `translate(${b.x}px,${b.y}px) scale(${b.k})`; };
-  im.decode().then(place).catch(() => {}); addEventListener('resize', place); heroImgs[1].remove();
-  const shapes = outline(SIG, 100), xs = shapes.flat().map(p => p[0]), ys = shapes.flat().map(p => p[1]);
-  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, w = Math.max(...xs) - x0 + 4, h = Math.max(...ys) - y0 + 4;
-  $('.sig-stage').insertAdjacentHTML('beforeend', `<svg class="sig-still" viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="Lourenço's signature">${shapes.map(s => `<path d="M${s.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}Z"/>`).join('')}</svg>`);
+  // one still photo with its player in front of the heading
+  const sl = slots[0]; slots[1].back.remove(); slots[1].front.remove();
+  const place = () => { fitType(); const b = heroBox(sl.h, sl.img, innerWidth, innerHeight - barH()), t = `translate(${b.x}px,${b.y}px) scale(${b.k})`; sl.img.style.transform = sl.cut.style.transform = t; };
+  Promise.all([sl.img.decode(), sl.cut.decode(), document.fonts.ready, heroReady]).then(place).catch(() => {}); addEventListener('resize', place);
   const grid = (photos, sport) => { const g = document.createElement('div'); g.className = 'grid';
     for (const ph of photos) { const b = document.createElement('button'), i = new Image(); b.type = 'button'; i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: ph.sport || sport }); g.append(b); }
     return g; };
-  $('.wall .stage').append(grid(all.filter((_, i) => i % 4 === 0)));
+  $('.how .stage').append(grid(all.filter((_, i) => i % 4 === 0)));
   for (const li of $$('.sports li')) { const s = li.dataset.sport; li.append(grid(PHOTOS[s], s)); $('.sport-name', li).onclick = null; }
   const ed = new Image(); ed.className = 'ed-still'; ed.src = full(byId[EDIT.id]); ed.alt = byId[EDIT.id].alt + ', the finished edit'; ed.loading = 'lazy'; $('.ed-stage').prepend(ed);
   fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType); $('.load').remove();
@@ -149,37 +216,36 @@ async function run() {
   const idx = Object.fromEntries(all.map((p, i) => [p.id, i])), L = {};
   const fill = f => Array.from({ length: MAXP }, (_, i) => f(i));
   for (const s of ['football', 'basketball', 'volleyball']) { const l = PHOTOS[s].map(p => idx[p.id]); L[s] = fill(i => l[(i + Math.floor(i / l.length) * 5) % l.length]); }
-  const mixed = fill(i => { const s = ['football', 'basketball', 'volleyball'][i % 3], l = PHOTOS[s]; return idx[l[Math.floor(i / 3) % l.length].id]; });
-  L.hero = mixed.slice(); L.sig = mixed.slice(); L.wall = mixed; L.deck = mixed; L.contact = mixed;
+  // the hero photos first (card 0 is always the one on screen), then the other photos, the three sports in turn
+  const heroIds = new Set(HERO.map(h => h.id)), pool = [];
+  for (let j = 0; j < 16; j++) for (const s of ['football', 'basketball', 'volleyball']) { const p = PHOTOS[s][j]; if (p && !heroIds.has(p.id)) pool.push(p); }
+  const mixed = fill(i => idx[i < HERO.length ? HERO[i].id : pool[(i - HERO.length) % pool.length].id]);
+  L.hero = mixed; L.wall = mixed; L.deck = mixed; L.contact = mixed;
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
-  const heroLayers = () => { for (let k = 0; k < 5; k++) L.hero[k] = L.sig[k] = idx[HERO[(heroAt + k) % HERO.length].id]; };
+  const heroLayers = () => { for (let k = 0; k < HERO.length; k++) L.hero[k] = idx[HERO[(heroAt + k) % HERO.length].id]; };
   heroLayers();
 
   const bar = $('.load'); let got = 0; const tick0 = () => bar.style.setProperty('--p', Math.min(100, got * 100) + '%');
-  await Promise.all([document.fonts.load('800 100px Anybody'), document.fonts.load('500 16px "Instrument Sans"'), heroImgs[0].decode().catch(() => {}),
+  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`), document.fonts.load(`600 23px ${TEXT()}`), slots[0].img.decode().catch(() => {}),
     gl.load(all, cardUrl, p => { got = p * .9; tick0(); }, { stamp: CONFIG.stamp, edit: EDIT })]);
   got = 1; tick0();
   const V = gl.V;
 
-  /* ---------- the giant sport names: the width axis makes all three fill the half ---------- */
+  /* ---------- the giant sport names: each one sized to fill the half; the active one grows, the others shrink ---------- */
   const names = $$('.sport-name'), linesP = $$('.sport-line'), sports = ['football', 'basketball', 'volleyball'];
   let NM = null;
   function sizeNames(W, H) {
-    const st = isStack(), pad = parseFloat(getComputedStyle(names[0]).left), pw = st ? W : W / 2, inner = pw - 2 * pad;
-    const at = (el, d, f) => { el.style.transform = 'none'; el.style.setProperty('--wd', d); el.style.fontSize = f + 'px'; return el.getBoundingClientRect().width; };
-    const m = names.map(el => [at(el, 50, 100), at(el, 150, 100)]);
-    const F = inner * 100 / lerp(m[1][0], m[1][1], (72 - 50) / 100);   // Basketball, the longest, at width 72
-    const wd = m.map(([a, b]) => 50 + 100 * clamp((inner * 100 / F - a) / (b - a)));
-    names.forEach((el, i) => { el.style.setProperty('--wd', wd[i].toFixed(2)); el.style.fontSize = F + 'px'; el.style.transform = 'none'; });
-    const small = st ? 30 : 46, nh = F * .86, lh = linesP.map(p => p.offsetHeight);
+    const st = isStack(), pad = parseFloat(getComputedStyle(names[0]).left), pw = st ? W : W / 2, inner = pw - 2 * pad, font = DISPLAY();
+    const F = names.map(el => { el.style.transform = 'none'; el.style.fontSize = '100px'; return 100 * inner / el.getBoundingClientRect().width; });
+    names.forEach((el, i) => { el.style.fontSize = F[i].toFixed(2) + 'px'; });
+    const small = st ? 30 : 46, nh = F.map(f => f * .86), lh = linesP.map(p => p.offsetHeight);
     const top = st ? H * .52 : 0, area = st ? H * .48 : H, areaTop = st ? 0 : barH();
     // the knock-out of the letters from the paint, drawn like the page draws them
     const cv = gl.paint.textCanvas, dpr = Math.min(devicePixelRatio || 1, 1.5), cx = cv.getContext('2d');
     cv.width = Math.round(pw * dpr); cv.height = Math.round(area * dpr);
-    cx.font = `800 ${F}px Anybody`; const keys = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded']];
-    const draw = wd.map((d, i) => { const k = keys.reduce((b, q) => Math.abs(q[0] - d) < Math.abs(b[0] - d) ? q : b); cx.fontStretch = k[1]; cx.font = `800 ${F}px Anybody`;
-      const mt = cx.measureText(names[i].textContent), dom = names[i].getBoundingClientRect().width; return { stretch: k[1], sx: dom / mt.width, base: (nh - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent }; });
+    const draw = F.map((f, i) => { cx.font = `400 ${f}px ${font}`; const t = names[i].textContent.toUpperCase();
+      const mt = cx.measureText(t), dom = names[i].getBoundingClientRect().width; return { t, font: cx.font, sx: dom / mt.width, base: (nh[i] - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent }; });
     const sent = linesP.map(p => { // each line of the sentence: its words, where it starts, its baseline
       const cs = getComputedStyle(p), font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, pr = p.getBoundingClientRect(), tn = p.firstChild, rows = [];
       cx.font = font; const mt = cx.measureText('Hg'), lhp = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4, rg = document.createRange(), re = /\S+/g; let mm;
@@ -191,23 +257,23 @@ async function run() {
   }
   // w: how much each name is the active one (0..1); returns the giant name's centre (panel px)
   function layoutNames(w) {
-    const { F, small, nh, lh, area, areaTop } = NM, gap = 16, sc = w.map(x => lerp(small / F, 1, ease(x)));
-    const hs = sc.map((s, i) => nh * s + (lh[i] + 18) * ease(w[i]));
+    const { F, small, nh, lh, area, areaTop } = NM, gap = 16, sc = w.map((x, i) => lerp(small / F[i], 1, ease(x)));
+    const hs = sc.map((s, i) => nh[i] * s + (lh[i] + 18) * ease(w[i]));
     const total = hs.reduce((a, b) => a + b, 0) + gap * 2;
     let y = areaTop + (area - areaTop - total) / 2, centre = 0, ys = [];
     for (let i = 0; i < 3; i++) {
       ys.push(y); names[i].style.transform = `translate3d(0,${y.toFixed(1)}px,0) scale(${sc[i].toFixed(4)})`;
-      const o = ease(clamp(w[i] * 1.6 - .6)); linesP[i].style.transform = `translate3d(0,${(y + nh * sc[i] + 18).toFixed(1)}px,0)`; linesP[i].style.opacity = o.toFixed(3); linesP[i].style.visibility = o < .01 ? 'hidden' : '';
-      centre += (y + nh * sc[i] * .56) * w[i]; y += hs[i] + gap;
+      const o = ease(clamp(w[i] * 1.6 - .6)); linesP[i].style.transform = `translate3d(0,${(y + nh[i] * sc[i] + 18).toFixed(1)}px,0)`; linesP[i].style.opacity = o.toFixed(3); linesP[i].style.visibility = o < .01 ? 'hidden' : '';
+      centre += (y + nh[i] * sc[i] * .56) * w[i]; y += hs[i] + gap;
     }
     const key = sc.map(s => s.toFixed(3)).join() + ys.map(v => v.toFixed(0)).join();
     if (key !== NM.key) { // redraw the letters cut out of the paint (6px of black around them)
       NM.key = key; const cv = gl.paint.textCanvas, cx = cv.getContext('2d'), d = NM.dpr;
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.fillStyle = cx.strokeStyle = '#fff'; cx.lineJoin = 'round';
-      for (let i = 0; i < 3; i++) { const D = NM.draw[i]; cx.setTransform(d * sc[i] * D.sx, 0, 0, d * sc[i], d * NM.pad, d * ys[i]); cx.fontStretch = D.stretch; cx.font = `800 ${F}px Anybody`; cx.lineWidth = 12 / sc[i];
-        cx.strokeText(names[i].textContent, 0, D.base); cx.fillText(names[i].textContent, 0, D.base); }
+      for (let i = 0; i < 3; i++) { const D = NM.draw[i]; cx.setTransform(d * sc[i] * D.sx, 0, 0, d * sc[i], d * NM.pad, d * ys[i]); cx.font = D.font; cx.lineWidth = 12 / sc[i];
+        cx.strokeText(D.t, 0, D.base); cx.fillText(D.t, 0, D.base); }
       // the sentence sits on black too
-      for (let i = 0; i < 3; i++) { if (w[i] < .7) continue; const S = NM.sent[i]; cx.setTransform(d, 0, 0, d, d * NM.pad, d * (ys[i] + nh * sc[i] + 18)); cx.font = S.font; cx.fontStretch = 'normal'; cx.lineWidth = 14;
+      for (let i = 0; i < 3; i++) { if (w[i] < .7) continue; const S = NM.sent[i]; cx.setTransform(d, 0, 0, d, d * NM.pad, d * (ys[i] + nh[i] * sc[i] + 18)); cx.font = S.font; cx.lineWidth = 14;
         for (const r of S.rows) { cx.strokeText(r.t, r.x, r.b); cx.fillText(r.t, r.x, r.b); } }
       gl.paint.text.needsUpdate = true;
     }
@@ -303,13 +369,14 @@ async function run() {
     W = root.clientWidth; H = innerHeight; gl.size(W, H, isStack()); stops = []; secs = {};
     fitType(); sizeNames(W, H); measureEditor(); cardW = steps[0].offsetWidth;
     for (const el of sections) {
-      const top = el.getBoundingClientRect().top + scrollY, h = el.offsetHeight, hold = Math.max(0, h - H), names = el.dataset.scene.split(','), n = names.length, seg = hold / n;
-      secs[el.id] = { top, h };
-      names.forEach((name, j) => stops.push({ name, el, a0: top + j * seg + (j ? seg * .32 : 0), a1: top + (j + 1) * seg }));
+      // data-scene="a,b" or "a*3,b*1": one stop per name, each holding its share (weight) of the section's sticky length
+      const top = el.getBoundingClientRect().top + scrollY, h = el.offsetHeight, hold = Math.max(0, h - H), sc = el.dataset.scene.split(',').map(x => x.split('*')), sum = sc.reduce((a, x) => a + (+x[1] || 1), 0);
+      secs[el.id] = { top, h }; let at = top;
+      sc.forEach(([name, wt], j) => { const seg = hold * (+wt || 1) / sum; stops.push({ name, el, a0: at + (j ? seg * .32 : 0), a1: at + seg }); at += seg; });
     }
     const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
     const ch = $('.contact-h'); secs.contactH = { off: ch.getBoundingClientRect().top + scrollY - secs.contact.top, h: ch.offsetHeight };
-    maxY = document.documentElement.scrollHeight - H; drawContactText();
+    maxY = document.documentElement.scrollHeight - H; drawContactText(); heroReady.then(warmHero);
   }
   function stateAt(y) {
     for (let k = 0; k < stops.length; k++) {
@@ -326,10 +393,10 @@ async function run() {
     const ch = $('.contact-h'), r = ch.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.5), fs = parseFloat(getComputedStyle(ch).fontSize), padY = fs * .5;
     ctText.width = Math.round(W * d); ctText.height = Math.round((r.height + padY * 2) * d);
     const x = ctText.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, r.height + padY * 2);
-    x.fillStyle = x.strokeStyle = '#fff'; x.lineJoin = 'round'; x.fontStretch = 'condensed'; x.font = `800 ${fs}px Anybody`;   // the heading's width 75 is "condensed"
-    const mt = x.measureText('Got'), base = (fs * .86 - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent;
+    x.fillStyle = x.strokeStyle = '#fff'; x.lineJoin = 'round'; x.font = `400 ${fs}px ${DISPLAY()}`;
+    const lh = parseFloat(getComputedStyle(ch).lineHeight), mt = x.measureText('GOT'), base = (lh - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent;
     for (const sp of $$('span', ch)) { // one line per span
-      const q = sp.getBoundingClientRect(), t = sp.textContent, sx = q.width / x.measureText(t).width;
+      const q = sp.getBoundingClientRect(), t = sp.textContent.toUpperCase(), sx = q.width / x.measureText(t).width;
       x.save(); x.translate(q.left, q.top - r.top + padY); x.scale(sx, 1); x.lineWidth = 12 / sx; x.strokeText(t, 0, base); x.fillText(t, 0, base); x.restore();
     }
     secs.ctPad = padY; if (ctTex) ctTex.needsUpdate = true;
@@ -361,66 +428,74 @@ async function run() {
   let navOn = null;
   const setNav = id => { if (id === navOn) return; navOn = id; for (const l of navLinks) l.hash === '#' + id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); };
 
-  /* hero: shutter between photos, slow zoom, and the hand-off to card 0 */
-  const foot = $('.hero-foot'), shade = $('.hero-shade'), aboutIn = $('.about-in');
-  let front = 0, heroOff = false;
-  function placeHero(img, h, age, W, H, m, R) {
-    const kb = 1 + .06 * clamp(age / (CONFIG.heroEvery + 900)), A = cover(img, W, H, W < H * .85 ? h.mob : h.desk, kb);
-    if (m <= 0) { img.style.transform = `translate3d(${A.x.toFixed(1)}px,${A.y.toFixed(1)}px,0) scale(${A.k.toFixed(5)})`; return; }
-    const p = byId[h.id], B = cover(img, R.w, R.h, [p.x, p.y]);
-    const x = A.x + (B.x + R.x - A.x) * m, y = A.y + (B.y + R.y - A.y) * m, k = A.k + (B.k - A.k) * m;
-    img.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(5)})`;
+  /* hero: the photos slide sideways under a still heading, the players passing in front of it; then the hand-off to card 0 */
+  const foot = $('.hero-foot'), shade = $('.hero-shade'), aboutIn = $('.about-in'), howPanel = $('.how-panel');
+  let front = 0, heroOff = false, howX = '';
+  const slideEase = q => q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // smooth start and end
+  // one slot: photo and cut-out get the same transform, so the player sits exactly on himself; m blends into the card R
+  function placeSlot(sl, W, H, m, R, sx = 0) {
+    const A = heroBox(sl.h, sl.img, W, H); let x = A.x, y = A.y, k = A.k;
+    if (m > 0) { const p = byId[sl.h.id], B = cover(sl.img, R.w, R.h, [p.x, p.y]); x += (B.x + R.x - x) * m; y += (B.y + R.y - y) * m; k += (B.k - k) * m; }
+    const t = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(5)})`; sl.img.style.transform = sl.cut.style.transform = t;
+    sl.back.style.transform = sl.front.style.transform = sx ? `translate3d(${sx.toFixed(1)}px,0,0)` : '';
   }
+  const show = (sl, on, z) => { sl.back.style.visibility = sl.front.style.visibility = on ? 'visible' : 'hidden'; sl.back.style.zIndex = sl.front.style.zIndex = z; };
+  // test hook (screenshots): hold photo i, or a change from it at fraction q in direction dir
+  let heroHold = false;
+  const heroTest = (i, q = -1, dir = 1) => {
+    heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front];
+    setSrc(cur, HERO[i]); show(cur, true, 1); cur.front.style.clipPath = '';
+    if (q >= 0) { setSrc(nxt, HERO[(i + 1) % HERO.length]); show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
+    heroLayers(); return Promise.all([cur.img, cur.cut, nxt.img, nxt.cut].map(im => im.decode().catch(() => {})));
+  };
   function hero(dt, e, active) {
+    if (heroHold) dt = 0;
     const bh = barH(), W = innerWidth, H = innerHeight - bh, m = ease(clamp(e)), Hc = heroCard(V), R0 = gl.rectOf(Hc.x, Hc.y, Hc.z, Hc.s), R = { ...R0, y: R0.y - bh };
     const running = active && e <= 0.001 && !paused && !box.open && document.visibilityState === 'visible';
-    if (running || shutter >= 0) heroClock += dt * 1000;
-    if (shutter < 0 && heroClock >= CONFIG.heroEvery && running) {
-      shutter = 0; const next = (heroAt + 1) % HERO.length, img = heroImgs[1 - front];
-      if (!img.src.endsWith(heroSrc(HERO[next]))) img.src = heroSrc(HERO[next]);
-      img.alt = byId[HERO[next].id].alt; heroImgs[front].alt = '';
+    if (running || slide >= 0) heroClock += dt * 1000;
+    const cur = slots[front], nxt = slots[1 - front];
+    if (slide < 0 && heroClock >= CONFIG.heroEvery && running) {
+      slide = 0; setSrc(nxt, HERO[(heroAt + 1) % HERO.length]); nxt.img.alt = byId[nxt.h.id].alt; cur.img.alt = '';
+      show(nxt, true, 2); show(cur, true, 1);
     }
-    const cur = heroImgs[front], h = HERO[heroAt];
-    if (shutter >= 0) { // a clean wipe: the new frame slides in under a hard edge
-      shutter += dt / .8; const q = clamp(shutter), s = q * q * (3 - 2 * q), nxt = heroImgs[1 - front], nh = HERO[(heroAt + 1) % HERO.length];
-      nxt.style.visibility = 'visible'; placeHero(nxt, nh, 0, W, H, 0);
-      nxt.style.clipPath = `inset(0 ${((1 - s) * 100).toFixed(2)}% 0 0)`;
-      placeHero(cur, h, heroClock, W, H, 0);
-      if (q >= 1) { cur.style.visibility = 'hidden'; nxt.style.clipPath = ''; front = 1 - front; heroAt = (heroAt + 1) % HERO.length; heroClock = 0; shutter = -1; heroLayers();
-        cur.src = heroSrc(HERO[(heroAt + 1) % HERO.length]); }
-    } else placeHero(cur, h, heroClock, W, H, m, R);
-    if (shutter < 0) {
-      const r = R.w * .055 * m;
-      heroPhoto.style.clipPath = m > 0 ? `inset(${(R.y * m).toFixed(1)}px ${((W - R.x - R.w) * m).toFixed(1)}px ${((H - R.y - R.h) * m).toFixed(1)}px ${(R.x * m).toFixed(1)}px round ${r.toFixed(1)}px)` : '';
+    if (slide >= 0) {
+      // the new photo slides in over the old one, which moves the same way a little slower: depth, and never a gap between them
+      slide += dt * 1000 / CONFIG.heroSlide; const q = clamp(slide), s = slideEase(q), xin = -slideDir * W * (1 - s), xout = slideDir * W * s * .72;
+      placeSlot(nxt, W, H, 0, R, xin); placeSlot(cur, W, H, 0, R, xout);
+      // the old player is cut where the new photo already covers his photo
+      const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
+      if (q >= 1) {
+        show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt, W, H, 0, R); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
+        heroClock = 0; slide = -1; slideDir = -slideDir; heroLayers(); setSrc(cur, HERO[(heroAt + 1) % HERO.length]);
+      }
+    } else {
+      placeSlot(cur, W, H, m, R);
+      const r = R.w * .055 * m, clip = m > 0 ? `inset(${(R.y * m).toFixed(1)}px ${((W - R.x - R.w) * m).toFixed(1)}px ${((H - R.y - R.h) * m).toFixed(1)}px ${(R.x * m).toFixed(1)}px round ${r.toFixed(1)}px)` : '';
+      heroPhoto.style.clipPath = heroFront.style.clipPath = clip;   // photo and player shrink together into one card
     }
     ring.style.strokeDashoffset = (1 - clamp(heroClock / CONFIG.heroEvery)).toFixed(4);
-    const fade = 1 - smooth(0, .45, e); foot.style.opacity = fade; foot.style.visibility = fade < .02 ? 'hidden' : ''; shade.style.opacity = 1 - smooth(.05, .6, e);
+    // the heading goes quickly, the bottom row soon after
+    const hf = 1 - smooth(0, .22, e); claimEl.style.opacity = hf; claimEl.style.visibility = hf < .01 ? 'hidden' : '';
+    const fade = 1 - smooth(0, .35, e); foot.style.opacity = fade; foot.style.visibility = fade < .02 ? 'hidden' : ''; shade.style.opacity = 1 - smooth(0, .5, e);
   }
 
   /* ---------- one loop ---------- */
-  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, spin = 0, inkClock = 0, cutNow = null, paintKey = '';
-  const TURN = Math.PI * 2 / 60;
+  let state = null, prev = 0, clock = 0, flow = 0, calm = 0, boost = 0, cutNow = null, paintKey = '';
   function tick(ms) {
     requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
     // the flow clock: everything moves by time; scrolling adds at most half as much again, building up and fading gently
     boost += (clamp(Math.abs(lenis.velocity) / 30) - boost) * (1 - Math.exp(-dt * 2.2));
     flow += dt * (1 + .5 * boost);
+    calm += dt * (1 + .15 * boost); V.tw = calm;   // the floor: slow and even, a scroll adds only a little
     gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
 
-    // hero: the photo shrinks into a card in the page; once it is card-sized, card 0 in the canvas carries it
-    const inHero = st.a === 'hero' && st.p === 0, ef = inHero ? heroForm(st.La) : 1, e = clamp(ef / HAND), dom = inHero && e < 1;
-    if (dom || !heroOff) { heroPhoto.style.opacity = dom ? '' : 0; heroOff = !dom; hero(dt, e, inHero); }
-    // the ring: it turns once a minute once it is closed; while it forms it settles back so every card lands where the ribbon meets it
-    const closed = (st.a === 'hero' && (st.p > 0 || ef >= 1)) || (st.a === 'sig' && st.p === 0);
-    if (closed) spin = (spin + TURN * (1 + .5 * boost) * dt) % (Math.PI * 2);
-    else if (!(st.a === 'sig' && st.b === 'wall')) { const to = spin > Math.PI ? Math.PI * 2 : 0; spin += (to - spin) * (1 - Math.exp(-dt * 5)); if (Math.abs(to - spin) < 1e-4) spin = 0; }
-    V.spin = spin;
-    // the signature writes itself in two seconds once the ring is closed; scroll on and it finishes quickly
-    const ringOn = closed || (st.a === 'sig' && st.b === 'wall');
-    if (ringOn) inkClock += dt * (st.b === 'wall' ? 6 : 1); else inkClock = 0;
-    st.ink = clamp(inkClock / 2); st.ink = st.ink * st.ink * (3 - 2 * st.ink) * .3 + st.ink * .7;
-    st.inkA = st.a === 'sig' && st.b === 'wall' ? 1 - smooth(0, .22, st.p) : 1;
+    // hero: the photo and its player shrink into a card in the page; once it is card-sized, card 0 in the canvas carries it
+    const inHero = st.a === 'hero' && st.p === 0, e = inHero ? heroForm(st.La) : 1, dom = inHero && e < 1;
+    if (dom || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = dom ? '' : 0; heroOff = !dom; hero(dt, e, inHero); }
+    // How we work: the white half comes in from the right with the scroll, rests while it is read, and leaves to the right
+    const hp = st.a === 'wall' && st.p === 0 ? soft(smooth(.04, .3, st.La)) - soft(smooth(.7, .96, st.La)) : 0;
+    const hx = hp > .0005 ? `translate3d(${(101 * (1 - hp)).toFixed(2)}%,0,0)` : ''; if (hx !== howX) { howX = hx; howPanel.style.transform = hx; }
     setNav(owner[st.p > .5 ? st.b : st.a] || null);
 
     // sticky stages that the canvas follows
@@ -465,7 +540,7 @@ async function run() {
   const ctTex = new (gl.paint.text.constructor)(ctText); ctTex.minFilter = gl.paint.text.minFilter; ctTex.generateMipmaps = false;
   measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
-  window.__lou = { stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, V, secs: () => secs };
+  window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, V, secs: () => secs };
   await heroReady;
   requestAnimationFrame(ms => { prev = ms; tick(ms); bar.classList.add('done'); setTimeout(() => bar.remove(), 700); });
 }

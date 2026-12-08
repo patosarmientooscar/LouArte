@@ -2,15 +2,13 @@
 // Units: the visible height at z = 0 is VH (about 6.3). A card is 1 wide and 1.25 tall; scale s makes it s wide.
 // t is the flow clock: it runs by time and a scroll adds at most half as much again (main.js).
 import { Vector3, Quaternion, Euler } from './vendor/three.module.min.js';
-import { build, penAt } from './signature.js';
-import { Path, stream, pageQuat, timing, launch, clamp, smoothstep as smooth } from './stream.js';
+import { Path, stream, timing, clamp, smoothstep as smooth } from './stream.js';
 export { clamp, smooth };
 
 export const N = 48;                 // the cards that travel the whole page
 export const MAXP = 528;             // instances, counting the small pieces Lourenço is built from
-export const SIG = build();
 export const VH = 2 * 10 * Math.tan(35 * Math.PI / 360);
-const TAU = Math.PI * 2, TURN = TAU / 60;   // a ring turns once a minute
+const TAU = Math.PI * 2, TURN = TAU / 60;   // a ring turns once a minute (basketball, contact)
 const e = new Euler(), q1 = new Quaternion(), q2 = new Quaternion(), v = new Vector3(), v2 = new Vector3();
 export const hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 const mod = (a, n) => ((a % n) + n) % n;
@@ -27,71 +25,45 @@ export const photoHalf = (V, side) => V.stack ? { x0: 0, y0: 0, x1: V.W, y1: V.H
   : side === 'left' ? { x0: 0, y0: 0, x1: V.W / 2, y1: V.H } : { x0: V.W / 2, y0: 0, x1: V.W, y1: V.H };
 const mid = (V, r, z = 0) => v2.set(X(V, (r.x0 + r.x1) / 2, z), Y(V, (r.y0 + r.y1) / 2, z), z);
 
-// ---------- hero and signature: one wide ring around the name ----------
+// ---------- hero: the photo becomes card 0; the others wait stacked behind it ----------
 export const heroCard = V => ({ x: 0, y: V.stack ? .25 : -.12, z: 0, s: V.stack ? Math.min(V.w * .7, 2.25) : 2.4 });
-export const sigFrame = V => ({ s: (V.stack ? .86 : .7) * V.w / SIG.width, y: V.stack ? .3 : -.02 });
-const ringSize = V => V.stack
-  ? { R: V.w * .5, y: sigFrame(V).y, tilt: 1.0, tz: -.04, s: .5 }
-  : { R: Math.min(5.1, .42 * V.w), y: sigFrame(V).y - .05, tilt: .3, tz: -.05, s: .86 };
-const AIR = 1 / 3, SLOT = TAU / N, TM = timing(0, N, AIR), FAN = .52;
-export const STEP = TM.step;
-// The hero's hold is one screen: the photo becomes card 0 (to HAND), then the ribbon closes the ring
-export const HAND = .2;
-export const heroForm = L => clamp(L / .94);
-export const ribbonAt = L => clamp((heroForm(L) - HAND) / (1 - HAND));
-const herm = (o, p0, t0, p1, t1, u) => { const u2 = u * u, u3 = u2 * u; return o.set(0, 0, 0).addScaledVector(p0, 2 * u3 - 3 * u2 + 1).addScaledVector(t0, u3 - 2 * u2 + u).addScaledVector(p1, 3 * u2 - 2 * u3).addScaledVector(t1, u3 - u2); };
-let RG = null;
-export function ringGeo(V) {
-  if (RG && RG.w === V.w && RG.stack === V.stack) return RG;
-  const r = ringSize(V), T = new Quaternion().setFromEuler(new Euler(r.tilt, 0, r.tz)), C = new Vector3(0, r.y, 0);
-  const up = new Vector3(0, 1, 0).applyQuaternion(T), aE = Math.PI * .18, R = r.R, sz = r.s, pts = [];
-  // the ribbon: up out of the top of the photo, an arch over the back, and down into the ring where it is still open
-  const H = heroCard(V), W = [
-    [new Vector3(H.x, H.y - r.y + .1, -.15), new Vector3(0, 1, -.3).multiplyScalar(sz * 3)],
-    [new Vector3(R * .5, sz * 1.6, -R * 1.0), new Vector3(1, 0, .3).multiplyScalar(R * 1.7)],
-    [new Vector3(R * 1.3, sz * .6, -R * .12), new Vector3(-.1, -.45, 1).multiplyScalar(R * 1.3)],
-    [new Vector3(Math.cos(aE) * R, 0, Math.sin(aE) * R), new Vector3(-Math.sin(aE), 0, Math.cos(aE)).multiplyScalar(R * 1.4)],
-  ], tv = new Vector3();
-  for (let k = 0; k < W.length - 1; k++) for (let j = 0; j < 120; j++) pts.push(herm(tv, W[k][0], W[k][1], W[k + 1][0], W[k + 1][1], j / 120).clone());
-  pts.push(W[W.length - 1][0].clone());
-  for (const p of pts) p.applyQuaternion(T).add(C);
-  const path = new Path(pts), v1 = clamp(R * SLOT * (TM.dur / TM.step) / path.length, 0, 2.2);
-  RG = { w: V.w, stack: V.stack, T, C, up, aE, path, ease: launch(v1, 1), ...r };
-  return RG;
-}
-// a place in the ring at angle th: the band faces outwards, like a bracelet of photos
-function ringAt(o, th, R) {
-  o.p.set(Math.cos(th) * R.R, 0, Math.sin(th) * R.R).applyQuaternion(R.T).add(R.C);
-  q1.setFromEuler(e.set(0, Math.PI / 2 - th, 0)); o.q.copy(R.T).multiply(q1); o.s = R.s;
-}
-// how far the ring has turned while it forms: one slot for every card that has landed
-const turned = P => clamp((P - TM.dur) / TM.step, 0, N - 1) * SLOT;
-// angle of card i once the ring is closed (card 0, the hero photo, lands last, where the ribbon meets the ring)
-export const ringAngle = (i, V) => ringGeo(V).aE + (V.spin || 0) - i * SLOT;
-const dA = pose(), dB = pose();
-function heroRing(o, i, L, V) {
-  const R = ringGeo(V), P = ribbonAt(L), l = i === 0 ? N - 1 : i - 1, H = heroCard(V), k = smooth(0, .22, P), ds = H.s + (R.s - H.s) * k;
-  dA.p.set(H.x, H.y + (R.C.y - H.y) * k, H.z + (R.C.z - H.z) * k); if (i) dA.p.z -= .05 + l * .003; dA.q.identity(); dA.s = ds;
-  ringAt(dB, R.aE + turned(P) + (V.spin || 0) - l * SLOT, R);
-  stream(o, l, N, dA, dB, R.path, P, { air: AIR, ease: R.ease, up: R.up, fan: FAN, leave: .14, land: .12, turn: .2, grow: .5, mid: .56 });
+const AIR = 1 / 3;
+// The hero's hold: the photo and its cut-out shrink into card 0 (main.js), then hero>wall lays the cards on the floor
+export const heroForm = L => clamp(L / .9);
+function heroStack(o, i, V) {
+  const H = heroCard(V); o.p.set(H.x, H.y, H.z - (i ? .05 + i * .003 : 0)); o.q.identity(); o.s = H.s;
 }
 
-// ---------- the wall: photos lying on a huge table, drifting ----------
-const WALL = { cols: 6, rows: 8 };
+// ---------- How we work: photos lying on the floor in perspective, diagonal, rolling slowly sideways ----------
+// Tuned so the floor fills the whole screen to its edges; the wrap where a row starts again is always off screen.
+export const FLOOR = {
+  desk: { cols: 8, rows: 6, s: 2.3, tilt: -1.02, diag: -.46, y: .9, z: -3.2, per: 11 },
+  mob: { cols: 6, rows: 8, s: 1.35, tilt: -1.0, diag: -.5, y: .95, z: -2.2, per: 11 },
+};
 const tableQ = new Quaternion();
 function wallFrame(V) {
-  const m = V.stack, s = m ? 1.25 : 1.9, gx = s * 1.07, gy = s * 1.25 + s * .07;
-  tableQ.setFromEuler(e.set(m ? -.82 : -.9, 0, m ? -.36 : -.36, 'XYZ'));
-  const r = photoHalf(V, 'left'), c = mid(V, r, 0).clone();
-  c.x += m ? 0 : -V.w * .02; c.y += m ? .1 : .15; c.z = m ? -1.6 : -2.2;
-  return { s, gx, gy, c };
+  const P = V.stack ? FLOOR.mob : FLOOR.desk, s = P.s, gx = s * 1.08, gy = s * 1.25 + s * .08;
+  tableQ.setFromEuler(e.set(P.tilt, 0, P.diag, 'XYZ'));
+  return { P, s, gx, gy, c: v2.set(0, P.y, P.z) };
 }
-export function wall(o, i, t, V) {
-  const F = wallFrame(V), k = V.line ? V.line[i] : i, c = k % WALL.cols, r = Math.floor(k / WALL.cols);
-  // one card height every 8 seconds, towards the viewer
-  const span = WALL.rows * F.gy, u = mod(r * F.gy - t * F.gy / 8 + (c % 2) * F.gy * .5, span);
-  v.set((c - (WALL.cols - 1) / 2) * F.gx, u - span / 2, 0).applyQuaternion(tableQ);
-  o.p.copy(v).add(F.c); o.q.copy(tableQ); o.s = F.s * edge(u / span, .03);
+// slot k of the floor at flow time t (V.tw: the floor's own calm clock)
+function floorAt(o, k, t, V) {
+  const F = wallFrame(V), P = F.P, c = k % P.cols, r = Math.floor(k / P.cols), span = P.cols * F.gx;
+  // sideways, one card width every P.per seconds; every other row is laid half a card along, like bricks
+  const u = mod(c * F.gx + t * F.gx / P.per + (r % 2) * F.gx * .5, span);
+  v.set(u - span / 2, (r - (P.rows - 1) / 2) * F.gy, 0).applyQuaternion(tableQ);
+  o.p.copy(v).add(F.c); o.q.copy(tableQ); o.s = F.s * edge(u / span, .025);
+  return o;
+}
+export function wall(o, i, t, V) { floorAt(o, V.line ? V.line[i] : i, V.tw ?? t, V); }
+// The order cards lie down in: card 0 (the hero photo) takes the slot nearest the middle of the screen, the rest
+// spread out from there. Set while the hero holds (every card is still stacked behind the photo), so it never shows.
+const fl = pose(), cen = new Vector3();
+export function lineFromFloor(V, t, cam) {
+  const n = N, d = new Array(n), line = V.line || (V.line = new Array(n));
+  for (let k = 0; k < n; k++) { floorAt(fl, k, V.tw ?? t, V); cen.copy(fl.p).project(cam); d[k] = [k, Math.hypot(cen.x * V.W / V.H, cen.y + .05) + (fl.s < .2 ? 9 : 0)]; }
+  d.sort((a, b) => a[1] - b[1]); for (let i = 0; i < n; i++) line[i] = d[i][0];
+  return line;
 }
 
 // ---------- the deck: collected one by one, opened slightly into a fan ----------
@@ -278,8 +250,7 @@ export function far(o, i, t, V) {
 }
 
 export const FORMATIONS = {
-  hero(o, i, L, t, V) { heroRing(o, i, L, V); },
-  sig(o, i, L, t, V) { ringAt(o, ringAngle(i, V) + (V.feed || 0), ringGeo(V)); },
+  hero(o, i, L, t, V) { heroStack(o, i, V); },
   wall(o, i, L, t, V) { wall(o, i, t, V); },
   deck(o, i, L, t, V) { deck(o, i, t, V, 0); },
   football(o, i, L, t, V) { roll(o, i, t, V); },
@@ -310,20 +281,12 @@ const at = (V, side, dx = 0, dy = 0, z = 0) => { const c = mid(V, photoHalf(V, s
 const OPT = { air: AIR, leave: .24, land: .3, turn: .2, grow: .5, fan: .85 };   // fan: a page turned towards the viewer, never edge-on
 const tA = pose(), tB = pose();
 export const TRANSITIONS = {
-  // the ring and the signature are one shape: nothing moves while the hero page scrolls away
-  'hero>sig'(i, A, B, p, t, V, out) { out.p.copy(B.p); out.q.copy(B.q); out.s = B.s; out.m = p; out.bend = 0; },
-  // The ring opens at one point: it turns like a conveyor and every card leaves from the same place, in line,
-  // towards the left half, where they are laid down one by one.
-  'sig>wall'(i, A, B, p, t, V, out) {
-    const R = ringGeo(V), th0 = Math.PI * (V.stack ? 1.5 : 1.2), d = mod(th0 - ringAngle(i, V), TAU) / SLOT + 1e-6, k = Math.floor(d) % N, fr = d - Math.floor(d);
-    const feed = (p / TM.step + fr * Math.min(1, p / TM.step)) * SLOT;
-    ringAt(tA, ringAngle(i, V) + feed, R); tA.dim = 0;
-    const path = pathOf('sig>wall', V, V => {
-      const s0 = new Vector3(Math.cos(th0) * R.R, 0, Math.sin(th0) * R.R).applyQuaternion(R.T).add(R.C), tg = new Vector3(-Math.sin(th0), 0, Math.cos(th0)).applyQuaternion(R.T);
-      const w = at(V, 'left', 0, .2, -1.2);
-      return [[s0.x, s0.y, s0.z], [s0.x + tg.x * 1.4, s0.y + tg.y * 1.4 + .3, s0.z + tg.z * 1.4 + 1.2], [w[0] + 1.2, w[1] + 1.4, 1.6], [w[0] + .3, w[1] + .4, .2], w];
-    });
-    stream(out, k, N, tA, B, path, p, { ...OPT, leave: .16, land: .36, up: R.up });
+  // The hero photo, now card 0, leaves first and lies down in the middle of the floor; the others follow it in one line
+  // out from behind it and spread over the floor from the middle outwards (V.line, set by lineFromFloor)
+  'hero>wall'(i, A, B, p, t, V, out) {
+    const path = pathOf('h>w', V, V => { const H = heroCard(V), P = V.stack ? FLOOR.mob : FLOOR.desk;
+      return [[H.x, H.y, H.z], [H.x + .3, H.y + .9, 1.6], [H.x - .2, P.y + .2, P.z + 2.6], [0, P.y - .3, P.z + .6]]; });
+    stream(out, i, N, A, B, path, p, { ...OPT, leave: .14, land: .4, turn: .25, grow: .55 });
   },
   // the photos on the table are collected one by one into a deck
   'wall>deck'(i, A, B, p, t, V, out) {
@@ -376,10 +339,3 @@ export const TRANSITIONS = {
 };
 // about>contact: the portrait breaks up quickly so it is gone before the contact heading arrives
 export const AC = { air: .45, P: p => clamp((p - .04) / .66), leaveAt: i => .04 + .66 * timing(i, N, .45).start };
-// The order the ring lets its cards go (sig>wall); every shape after it keeps that line
-export function lineFromRing(V) {
-  const th0 = Math.PI * (V.stack ? 1.5 : 1.2), line = V.line || (V.line = new Array(N));
-  for (let i = 0; i < N; i++) line[i] = Math.floor(mod(th0 - ringAngle(i, V), TAU) / SLOT + 1e-6) % N;
-  return line;
-}
-export { penAt };

@@ -1,6 +1,6 @@
 // One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass, then the paint.
 import * as THREE from './vendor/three.module.min.js';
-import { N, MAXP, FORMATIONS, TRANSITIONS, SIG, SEL, sigFrame, pose, clamp, smooth, VH, tiles, lineFromRing, AC } from './formations.js';
+import { N, MAXP, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, lineFromFloor, AC } from './formations.js';
 import { streamArc } from './stream.js';
 import { Paint } from './paint.js';
 
@@ -93,46 +93,6 @@ void main(){
   c/=w; al/=float(SAMPLES); o=vec4(c,max(al,max(c.r,max(c.g,c.b))*step(.001,al)*al));
 }`;
 
-// The signature: a white marker line in the same scene, so cards pass in front of it and behind it
-const INK_V = `
-in vec2 aN; in float aSide; in float aT; in float aS; in float aDry; uniform float uWidth;
-out float vSide; out float vT; out float vS; out float vDry;
-void main(){ vSide=aSide; vT=aT; vS=aS; vDry=aDry;
-  vec3 p=vec3(position.xy+aN*aSide*uWidth,0.); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
-const INK_F = `
-precision highp float; uniform float uReveal; uniform float uAlpha; in float vSide; in float vT; in float vS; in float vDry; out vec4 o;
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){
-  if(vT>uReveal) discard;
-  float a=abs(vSide), aa=fwidth(vSide)*1.2; float edge=1.-smoothstep(1.-aa-.05,1.,a);
-  // felt tip: fine streaks along the line, a little more ink at the fresh tip, a slightly ragged edge
-  float streak=n(vec2(vS*52.,vSide*3.1)); float c=.9+.1*streak;
-  float wet=smoothstep(.01,0.,uReveal-vT)*.06;
-  float rag=n(vec2(vS*90.,a*2.))*.18; edge*=1.-smoothstep(.86-rag,1.,a)*.6;
-  // dry end: the felt runs out and the black shows through in lines
-  float br=n(vec2(vS*9.,vSide*4.2))*.65+n(vec2(vS*34.,vSide*11.))*.35;
-  float dry=mix(1.,smoothstep(vDry*.95-.12,vDry*.95+.05,br),smoothstep(0.,.25,vDry));
-  float al=edge*dry*(.95+wet)*uAlpha; if(al<.004) discard;
-  o=vec4(vec3(min(1.,c+wet)),al);
-}`;
-function inkMesh() {
-  const pos = [], nn = [], side = [], tt = [], ss = [], dry = [], idx = []; let base = 0;
-  for (const st of SIG.strokes) {
-    st.forEach((p, i) => {
-      const a = st[Math.max(0, i - 1)], b = st[Math.min(st.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l * p.w, ny = dx / l * p.w;
-      for (const sd of [-1, 1]) { pos.push(p.x, p.y, 0); nn.push(nx, ny); side.push(sd); tt.push(p.t); ss.push(p.s); dry.push(p.dry); }
-      if (i < st.length - 1) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    });
-    base += st.length * 2;
-  }
-  const g = new THREE.BufferGeometry(), F = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
-  F('position', pos, 3); F('aN', nn, 2); F('aSide', side, 1); F('aT', tt, 1); F('aS', ss, 1); F('aDry', dry, 1); g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: INK_V, fragmentShader: INK_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uReveal: { value: 0 }, uAlpha: { value: 1 }, uWidth: { value: 1 } } });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; return mesh;
-}
-
 export class Cards {
   constructor(canvas, { small }) {
     this.small = small;
@@ -147,7 +107,6 @@ export class Cards {
       uEditRot: { value: 0 }, uEditGrade: { value: 0 }, uLens: { value: new THREE.Vector3() } };
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: this.U });
     const mesh = new THREE.Mesh(g, this.mat); mesh.frustumCulled = false; this.scene.add(mesh);
-    this.ink = inkMesh(); this.ink.visible = false; this.scene.add(this.ink);
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: small ? 2 : 4, type: THREE.UnsignedByteType });
     this.lens = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SAMPLES: small ? 8 : 18 }, depthTest: false, depthWrite: false,
       vertexShader: 'out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: LENS,
@@ -196,17 +155,16 @@ export class Cards {
     this.U.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     Object.assign(this.V, { w: VH * w / h, W: w, H: h, u: VH / h, stack, tall: stack });
-    this.ink.material.uniforms.uWidth.value = stack ? 1.7 : Math.max(1.05, 1150 / w);
     this.w = w; this.h = h;
     if (this.mask) this.V.tiles = tiles(this.V, this.mask);
   }
 
-  // st: { a, b, p, La, Lb, ink, inkA, cut, edit:{rot, zoom, grade, lens}, paint }
+  // st: { a, b, p, La, Lb, cut, edit:{rot, zoom, grade, lens}, paint }
   frame(st, t, dt, layers) {
     const { V } = this, { a, b, p, La, Lb } = st, e = this._e, s = this._s, q = this._q, n = this._ax;
     const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, m: 0, bend: 0 };
     const k = 1 - Math.exp(-dt * 10), cam = this.cam.position, pv = this._pv ??= new THREE.Vector3(), speed = clamp(Math.abs(this.vel));
-    if (a === 'sig' && p > 0) lineFromRing(V);
+    if (a === 'hero' && p === 0) lineFromFloor(V, t, this.cam);   // the order the cards lie down on the floor
     const pieces = (a === 'about' || b === 'about') && V.tiles, count = pieces ? V.tiles.count : N;
     if (count !== this.count) { this.g.instanceCount = count; this.count = count; }
     const AA = this.a.array, BB = this.b.array, RR = this.rr.array, CC = this.c.array;
@@ -248,7 +206,7 @@ export class Cards {
       M0[j] = E[0]; M0[j + 1] = E[4]; M0[j + 2] = E[8]; M0[j + 3] = E[12]; M1[j] = E[1]; M1[j + 1] = E[5]; M1[j + 2] = E[9]; M1[j + 3] = E[13]; M2[j] = E[2]; M2[j + 1] = E[6]; M2[j + 2] = E[10]; M2[j + 3] = E[14];
       // blur only where a lens would lose it: very close to the camera, seen edge-on, or at the edge of the frame
       let blur = 0;
-      if (sc > 0) {
+      if (sc > 0 && !(shown === 'wall' && (p === 0 || a === 'wall' || m > .9))) {   // the floor stays sharp
         n.set(0, 0, 1).applyQuaternion(q); const face = Math.abs(n.dot(pv.subVectors(cam, e).normalize()));
         pv.copy(e).project(this.cam);
         const near = clamp((e.z - 3.4) / 3), edgeOn = 1 - smooth(.08, .36, face), rim = smooth(.86, 1.12, Math.max(Math.abs(pv.x), Math.abs(pv.y)));
@@ -266,15 +224,12 @@ export class Cards {
     const E = st.edit; if (E) { this.U.uEditRot.value = E.rot; this.U.uEditGrade.value = E.grade; this.U.uLens.value.set(E.lens[0], E.lens[1], E.lens[2]); }
     // the cut: the text half of a split section, in device px
     const C = st.cut, d = this.dpr; if (C) this.U.uCut.value.set(C.x0 * d, C.y0 * d, C.x1 * d, C.y1 * d); else this.U.uCut.value.set(-1, -1, -1, -1);
-    // signature ink: written by time once the ring is closed
-    const ink = this.ink, F = sigFrame(V); ink.visible = st.ink > 0 && (st.inkA ?? 1) > 0;
-    if (ink.visible) { ink.material.uniforms.uReveal.value = st.ink; ink.material.uniforms.uAlpha.value = st.inkA ?? 1; ink.scale.setScalar(F.s); ink.position.set(0, F.y, 0); }
     // camera: a little parallax from the pointer, none where shapes must sit exactly on the page
-    const calmShape = x => x === 'editing' || x === 'about' || x === 'hero' || x === 'sig';
+    const calmShape = x => x === 'editing' || x === 'about' || x === 'hero';
     const still = calmShape(a) && (p === 0 || calmShape(b)) ? 0 : .6;
     this.cx = (this.cx ?? 0) + (this.mx * .4 * still - (this.cx ?? 0)) * k * .4; this.cy = (this.cy ?? 0) + (this.my * .25 * still - (this.cy ?? 0)) * k * .4;
     this.cam.position.set(this.cx, this.cy, 10); this.cam.lookAt(this.cx * .5, this.cy * .5, 0); this.cam.updateMatrixWorld();
-    const calm = Math.max(a === 'editing' || a === 'about' ? 1 - smooth(0, .4, p) : 0, b === 'editing' || b === 'about' ? smooth(.6, 1, p) : 0);
+    const calmAt = x => x === 'editing' || x === 'about' || x === 'wall', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
     this.lens.uniforms.uBase.value = (this.small ? .04 : .055) * (1 - calm);
     this.lens.uniforms.uV.value = Math.min(.26, Math.abs(this.vel) * .1);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);

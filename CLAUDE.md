@@ -15,23 +15,23 @@ Needs a local server (ES modules do not open from a double click): `npx serve .`
 - Banned: Inter / Roboto / Arial, purple gradients, emoji, eyebrow labels, section numbers, arrows in buttons, fade-up on everything.
 
 ## Idea
-One group of 48 cards travels the whole page: hero photo, ring around the signature, a wall lying on a table (left half), a deck, Football / Basketball / Volleyball (right half), into the editing program, Lourenço's silhouette and portrait, a distant ring behind Contact. Split sections have a solid text half and a full-bleed photo half with a hard vertical line; on a phone photos take the top 52%.
+The hero: a photo, the heading "Built for the moment" and the same photo's player cut out in front of the letters; photos slide sideways every 4 s. Then one group of 48 cards travels the whole page: the hero photo shrinks into card 0, the cards lie down on a floor that fills the screen (How we work slides in over it from the right), a deck, Football / Basketball / Volleyball (right half), into the editing program, Lourenço's silhouette and portrait, a distant ring behind Contact. Split sections have a solid text half and a full-bleed photo half with a hard vertical line; on a phone photos take the top 52%.
 
 ## Look
-Black #000 and white #fff only; colour comes from the photos and the paint. Anybody 800 with its width axis (`assets/fonts/anybody.woff2`) for the logo and headings, Instrument Sans for text. Solid white bar, 84 px (64 on a phone).
+Black #000 and white #fff only; colour comes from the photos and the paint. Anton (`assets/fonts/anton.woff2`, one weight, capitals) for the logo and headings; Sofia Sans Extra Condensed (`assets/fonts/sofia-sans-extra-condensed.woff2`, variable weight) for lighter titles at 600 and text at 400-500, 22-24 px on desktop and 20 on a phone. The two families are `--display` and `--text` in style.css; main.js reads them from there for the canvas, so swapping the heading font is one line. Anton has no width axis: the sport names, step names and fitted headings are sized by font size. Solid white bar, 84 px (64 on a phone).
 
 ## Files
-- `config.js`: contact details, form service, photo list, captions, crop focus, hero photos, the Editing before/after pair (`EDIT`). Start here.
+- `config.js`: contact details, form service, photo list, captions, crop focus, the hero photos (`HERO`: shown width, player centre, top offset and darkening measured at 1440 x 900, plus the face and ball box that must stay on screen), the Editing before/after pair (`EDIT`). Start here.
+- `photos/front/front-ID.webp`: each hero photo's player cut out, exactly the size of `photos/full/ID.jpg`. Photo and cut-out always share one transform and one darkening.
 - `formations.js`: where each card sits in each shape (`FORMATIONS`) and how it travels between two shapes (`TRANSITIONS`, all through `stream()`).
 - `stream.js`: `stream()`: delay by place in the line, a third of the line in the air, one shared path, cards turned towards the viewer, paper bend, flat landing.
 - `cards.js`: instanced geometry, card shader (cut, mask clip, portrait flip, edit grade and glass lens), lens blur pass.
 - `paint.js`: thick paint strokes (baked brush strip + stroke shader). Technique in `.claude/skills/paint-strokes/SKILL.md`.
-- `signature.js`: the marker signature that writes itself.
-- `main.js`: scroll timeline (stops from `data-scene`), hero, elastic sport names, paint paths (`PAINT`), editor interface, contact form, lightbox, menu, `tick`.
+- `main.js`: scroll timeline (stops from `data-scene`), hero (`heroBox`: scales the 1440 values to any screen, keeps the photo covering it with the stamp out of view, then counts how much of each capital the player hides and moves the photo the least it can if that is more than about two letters; slides alternate direction), the How we work panel, elastic sport names, paint paths (`PAINT`), editor interface, contact form, lightbox, menu, `tick`.
 - `tools/make-mask.mjs`: builds `assets/lou-mask.png` from `assets/lou.webp` (ffmpeg + Node, no paid service).
 
 ## How the timeline works
-Each section with `data-scene="a,b"` gives one stop per name; a stop holds while its section is sticky, and cards fly between stops. The Work cut is a rectangle in device pixels (`st.cut`) where the card shader discards fragments; the text panels are HTML above the canvas.
+Each section with `data-scene="a,b"` gives one stop per name (`a*19,b*8` gives them unequal shares of the hold); a stop holds while its section is sticky, and cards fly between stops. hero > wall lays the cards on the floor centre first (`lineFromFloor`, set while the hero holds). The Work cut is a rectangle in device pixels (`st.cut`) where the card shader discards fragments; the text panels are HTML above the canvas.
 
 ## Add a sport
 1. Photos in `PHOTOS` (config.js). 2. A shape with the same name in `FORMATIONS` and transitions to and from it (formations.js). 3. Its name in `sports` and a stroke in `PAINT` (main.js). 4. An `li` in `.sports` and the name in `data-scene` of `.work` (index.html), plus the section height in style.css.
@@ -40,3 +40,4 @@ Each section with `data-scene="a,b"` gives one stop per name; a stop holds while
 - The Editing "before" is simulated in the shader. Put a real unedited frame in `EDIT.before` (config.js) before launch.
 - `formService` is empty in config.js: the form opens an email with everything filled in until a service address is added.
 - Paint textures are procedural (Higgsfield had no credits).
+- On a 390 px phone the volleyball hero photo (15) still hides about four letters: the player is as tall as the screen, so no placement that keeps the photo covering it does better.
