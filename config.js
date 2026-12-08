@@ -32,9 +32,9 @@ export const HERO = [
   { id: '38', w: 1560, cx: 985, dy: -250, keep: [930, 480, 1180, 830], ink: ['#ffc61a', '#fff3bd', '#ffd23b', '#ffac12', '#ff8a1c', '#ffb21a', '#fff0b0', '#ffc61a'], alt: 'Number 10 leaps with one arm raised in front of the stands' },
   { id: '22', w: 1440, cx: 1120, dy: 0, keep: [900, 170, 1420, 800], ink: ['#f3c14b', '#fff4d2', '#f6cb60', '#dca036', '#c98a2b', '#eebc4e', '#fff4d2', '#f3c14b'], alt: 'Black and white frame of a player tucking the ball away' },
   { id: '60', w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], ink: ['#ffe23a', '#fffbe0', '#ffe23a', '#ffc400', '#ffa91a', '#ffd21f', '#fffbe0', '#ffe23a'], alt: 'Sprinters leave the blocks, the one in gold in front' },
-  { id: '18', w: 1440, cx: 1110, dy: -60, keep: [960, 130, 1220, 620], ink: ['#ffcf33', '#fff6cf', '#ffffff', '#8fbcff', '#4f8dff', '#a9ccff', '#ffffff', '#ffcf33'], alt: 'Number 16 screams after a point' },
+  { id: '18', w: 1440, cx: 690, dy: -395, keep: [370, 360, 800, 640], ink: ['#ffcf33', '#fff6cf', '#ffffff', '#8fbcff', '#4f8dff', '#a9ccff', '#ffffff', '#ffcf33'], alt: 'Number 16 screams after a point' },
   { id: '64', w: 1560, cx: 985, dy: -330, keep: [620, 290, 1290, 620], ink: ['#f4e52a', '#fffcd9', '#e6ea3a', '#a8d63f', '#74c455', '#c9e03a', '#fffcd9', '#f4e52a'], alt: 'A receiver pulls in the ball with a defender stretching for it' },
-  { id: '65', wide: true, w: 1440, cx: 1140, dy: 0, keep: [780, 190, 1480, 1080], ink: ['#e9b949', '#fff6db', '#f0c765', '#d09a45', '#b98238', '#e3b452', '#fff6db', '#e9b949'], alt: 'A player with eye black stares at the field from the bench' },
+  { id: '65', wide: true, w: 1440, cx: 819, dy: -500, keep: [900, 1000, 1330, 1300], ink: ['#e9b949', '#fff6db', '#f0c765', '#d09a45', '#b98238', '#e3b452', '#fff6db', '#e9b949'], alt: 'A player with eye black stares at the field from the bench' },
   { id: '67', w: 1440, cx: 1024, dy: 0, keep: [320, 400, 1000, 900], ink: ['#ffc34d', '#fff4d8', '#ffd07a', '#ff9f45', '#ffb860', '#8fe0dc', '#e9fffb', '#ffc34d'], alt: 'A player on the floor, his teammates around him' },
 ];
 

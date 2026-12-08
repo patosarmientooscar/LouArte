@@ -22,7 +22,7 @@ Black #000 and white #fff only; colour comes from the photos; the footer is almo
 
 ## Files
 - `config.js`: contact details, photo list, captions, crop focus, the hero photos (`HERO`: shown width, player centre, top offset and darkening measured at 1440 x 900, plus the face and ball box that must stay on screen), the Editing before/after pair (`EDIT`). Start here.
-- `photos/hero/ID.webp` and `photos/front/front-ID.webp`: each hero photo and its athlete cut out, same size in pixels, already darkened. The two portraits (18, 65) were widened with their own blurred edges; the athletes are untouched.
+- `photos/hero/ID.webp` and `photos/front/front-ID.webp`: each hero photo and its athlete cut out, same size in pixels, already darkened. Always the real photo edge to edge: never widened, never with blurred or faded sides.
 - `formations.js`: where each card sits in each shape (`FORMATIONS`) and how it travels between two shapes (`TRANSITIONS`, all through `stream()`).
 - `stream.js`: `stream()`: delay by place in the line, a third of the line in the air, one shared path, cards turned towards the viewer, paper bend, flat landing.
 - `gpu.js`: what keeps both scenes light. Photos load off the main thread (`photoArray`), a frame is drawn only if something moved (`watcher`), and the resolution steps down on a slow graphics chip (`pace`, `pixelRatio`).
