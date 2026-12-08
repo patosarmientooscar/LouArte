@@ -86,21 +86,21 @@ const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scroll
 function fitType() {
   const W = root.clientWidth, H = innerHeight, pad = parseFloat(getComputedStyle($('.hero-foot')).left), st = isStack();
   // "Capturing greatness": one line between the margins (two on a phone)
-  const claim = $('.claim-line'), cl = $('.hero-claim'); cl.style.setProperty('--claim', '100px');
+  const claim = $('.claim-line'), cl = $('.hero-claim'); cl.style.fontSize = '100px';
   const rg = document.createRange(); rg.selectNodeContents(claim); const cw = st ? Math.max(...[...rg.getClientRects()].map(r => r.width)) : rg.getBoundingClientRect().width;
-  cl.style.setProperty('--claim', Math.min(100 * (W - 2 * pad) / cw, st ? 130 : 260) + 'px');
+  cl.style.fontSize = Math.min(100 * (W - 2 * pad) / cw, st ? 130 : 260) + 'px';
   // the wall heading: three or four lines filling its half
   const wh = $('.wall-h'), win = wh.parentElement, iw = win.clientWidth, ih = win.clientHeight;
-  let lo = 30, hi = 260; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; wh.style.setProperty('--wall-h', m + 'px'); const ok = wh.scrollWidth <= iw + 1 && wh.offsetHeight + $('.wall-p').offsetHeight + 40 <= ih && wh.getClientRects().length && lines(wh) <= 4; if (ok) lo = m; else hi = m; }
-  wh.style.setProperty('--wall-h', lo + 'px');
+  let lo = 30, hi = 260; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; wh.style.fontSize = m + 'px'; const ok = wh.scrollWidth <= iw + 1 && wh.offsetHeight + $('.wall-p').offsetHeight + 40 <= ih && wh.getClientRects().length && lines(wh) <= 4; if (ok) lo = m; else hi = m; }
+  wh.style.fontSize = lo + 'px';
   // his name on three lines, filling the white half without pushing the text out
   const ah = $('.about-h'), ain = ah.parentElement; lo = 24; hi = 240;
-  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.setProperty('--about-h', m + 'px'); const ok = ah.scrollWidth <= ain.clientWidth + 1 && (st || ain.scrollHeight <= ain.clientHeight + 1); /* a phone scrolls the text instead */ if (ok) lo = m; else hi = m; }
-  ah.style.setProperty('--about-h', lo + 'px');
+  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.fontSize = m + 'px'; const ok = ah.scrollWidth <= ain.clientWidth + 1 && (st || ain.scrollHeight <= ain.clientHeight + 1); /* a phone scrolls the text instead */ if (ok) lo = m; else hi = m; }
+  ah.style.fontSize = lo + 'px';
   // the contact heading: very big, two lines
   const ch = $('.contact-h'); lo = 30; hi = 300;
-  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ch.style.setProperty('--contact-h', m + 'px'); if (Math.max(...[...ch.children].map(c => c.offsetWidth)) <= W - 2 * pad + 1) lo = m; else hi = m; }
-  ch.style.setProperty('--contact-h', lo + 'px');
+  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ch.style.fontSize = m + 'px'; if (Math.max(...[...ch.children].map(c => c.offsetWidth)) <= W - 2 * pad + 1) lo = m; else hi = m; }
+  ch.style.fontSize = lo + 'px';
   // the editing cards: each word fills its card from edge to edge
   for (const h of $$('.steps h3')) {
     const li = h.parentElement, cs = getComputedStyle(li), inner = li.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = document.createRange();
@@ -138,7 +138,7 @@ function still() {
   $('.wall .stage').append(grid(all.filter((_, i) => i % 4 === 0)));
   for (const li of $$('.sports li')) { const s = li.dataset.sport; li.append(grid(PHOTOS[s], s)); $('.sport-name', li).onclick = null; }
   const ed = new Image(); ed.className = 'ed-still'; ed.src = full(byId[EDIT.id]); ed.alt = byId[EDIT.id].alt + ', the finished edit'; ed.loading = 'lazy'; $('.ed-stage').prepend(ed);
-  fitType(); addEventListener('resize', fitType); $('.load').remove();
+  fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType); $('.load').remove();
 }
 
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { try { gl = new Cards($('#gl'), { small }); } catch { gl = null; } }

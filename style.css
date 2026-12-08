@@ -251,6 +251,7 @@ body.hit{cursor:pointer}
 .still .hero{height:100svh}
 .still .sig,.still .wall,.still .work,.still .editing,.still .about{height:auto}
 .still .stage{position:relative;height:auto;overflow:visible}
+.still .hero .stage{height:100svh;overflow:hidden}   /* its photo and headline are absolute: keep the screen-tall box */
 .still .sig-stage{display:grid;place-items:center;min-height:70svh;padding:calc(var(--bar) + 40px) var(--pad) 40px}
 .still .sig-still{width:min(88vw,1000px);height:auto;fill:var(--ink)}
 .still .panel,.still .panel-in{position:static;width:auto;inset:auto}
@@ -268,4 +269,4 @@ body.hit{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,220px),1fr));gap:10px;margin-top:28px}
 .grid button{border:0;padding:0;background:none;cursor:pointer}.grid img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px}
 .still .wall .grid{padding:0 var(--pad)}
-@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:.01ms!important}}   /* 0s, not .01ms: a tiny transition on every property would make measured sizes lag */
