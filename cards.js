@@ -1,6 +1,6 @@
 // One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass, then the paint.
 import * as THREE from './vendor/three.module.min.js';
-import { N, MAXP, FORMATIONS, TRANSITIONS, SIG, SEL, sigFrame, pose, clamp, smooth, VH, tiles, lineFromRing, STEP } from './formations.js';
+import { N, MAXP, FORMATIONS, TRANSITIONS, SIG, SEL, sigFrame, pose, clamp, smooth, VH, tiles, lineFromRing, AC } from './formations.js';
 import { streamArc } from './stream.js';
 import { Paint } from './paint.js';
 
@@ -234,7 +234,7 @@ export class Cards {
           e.copy(par.pos).lerp(B.p, g); q.copy(par.q).slerp(B.q, g); sc = g > 0 ? B.s * (.5 + .5 * g) : 0; e.z += Math.sin(g * Math.PI) * .25;
           A.sq = 0; A.lou = B.lou; A.clip = B.clip; A.dim = 0;
         } else {
-          FORMATIONS.about(A, i, 1, t, V); const pk = .08 + .92 * T.parent * STEP, g = smooth(pk - .1, pk, p);
+          FORMATIONS.about(A, i, 1, t, V); const pk = AC.leaveAt(T.parent), g = smooth(Math.max(0, pk - .12), pk, p);
           e.copy(A.p).lerp(par.pos, g); q.copy(A.q); sc = A.s * (1 - g);
         }
         dim = 0; sq = A.sq; lou = A.lou; clip = A.clip; mark = 0;

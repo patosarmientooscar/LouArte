@@ -101,6 +101,11 @@ function fitType() {
   const ch = $('.contact-h'); lo = 30; hi = 300;
   for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ch.style.setProperty('--contact-h', m + 'px'); if (Math.max(...[...ch.children].map(c => c.offsetWidth)) <= W - 2 * pad + 1) lo = m; else hi = m; }
   ch.style.setProperty('--contact-h', lo + 'px');
+  // the editing cards: each word fills its card from edge to edge
+  for (const h of $$('.steps h3')) {
+    const li = h.parentElement, cs = getComputedStyle(li), inner = li.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = document.createRange();
+    h.style.fontSize = '100px'; r.selectNodeContents(h); h.style.fontSize = Math.min(100 * inner / r.getBoundingClientRect().width, li.clientHeight * .42) + 'px';
+  }
 }
 function lines(el) { const r = document.createRange(); r.selectNodeContents(el); const ys = new Set([...r.getClientRects()].map(q => Math.round(q.top))); return ys.size; }
 
@@ -417,7 +422,7 @@ async function run() {
 
     // sticky stages that the canvas follows
     const workTop = stageTop('work', y), edTop = stageTop('editing', y);
-    V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y; V.seam = secs.work.top - y;
+    V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y + secs.contactH.off; V.seam = secs.work.top - y;
     // the black half of Work cuts the cards with a hard line, and carries the paint
     const stk = isStack(), cut = workTop < H && workTop > -H ? (stk ? { x0: 0, y0: workTop + H * .52, x1: W, y1: workTop + H } : { x0: 0, y0: workTop, x1: W / 2, y1: workTop + H }) : null;
     st.cut = cutNow = cut;
