@@ -39,7 +39,7 @@
 }
 
 *{box-sizing:border-box;margin:0}
-html{font-synthesis:none;background:var(--ground);color-scheme:dark;scrollbar-color:#3a3a3a var(--ground);-webkit-text-size-adjust:100%}
+html{overflow-anchor:none;font-synthesis:none;background:var(--ground);color-scheme:dark;scrollbar-color:#3a3a3a var(--ground);-webkit-text-size-adjust:100%}
 html.lenis{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:clip}
 body{font:400 23px/1.42 var(--text);color:var(--ink);background:var(--ground);overflow-x:clip;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--ink);color:var(--ground)}
@@ -73,6 +73,8 @@ main{position:relative;z-index:2}
 .hero{height:var(--h);background:var(--ground)}
 .editing{height:360vh}
 .about{height:270vh}
+/* already seen: one screen each, finished (main.js, shorten). On a phone About keeps the little scroll its text needs */
+.editing.short{height:var(--h)}.about.short{height:calc(var(--h) + var(--over,0px))}
 /* Editing and About are light: their ground lies under the canvas (main.js gives it its place) */
 .ground{position:absolute;z-index:0;left:0;right:0;background:var(--light)}
 .editing,.about{color:var(--light-ink)}
@@ -196,6 +198,7 @@ p{text-wrap:pretty}   /* no single word left alone on the last line */
 .about-in p{max-width:25em;font-size:21px;line-height:1.36;color:var(--light-soft)}
 .about-in p+p{margin-top:.75em}
 .lou{display:none}
+.about.short .lou{display:block;position:absolute;max-width:none;object-fit:cover;object-position:50% 12%}.about.short .lou.soft{animation:lou .45s ease-out both}@keyframes lou{from{opacity:0}}
 
 /* ---------- Footer: it stays still under the page, and the end of the page lifts off it ---------- */
 :root{

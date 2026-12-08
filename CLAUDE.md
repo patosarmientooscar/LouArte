@@ -45,8 +45,11 @@ Tested on Intel UHD graphics. Never turn on multisampling (`antialias`, `samples
 ## How the timeline works
 Each section with `data-scene="a,b"` gives one stop per name (`a*19,b*8` gives them unequal shares of the hold); a stop holds while its section is sticky, and cards fly between stops. The ribbon section has no stop: the `work` stop (on the hero) waits behind it. The cards wait in three piles exactly over the ribbon's last frame (`workCards` in ribbon.js gives both the same places) and are dealt into the program while the ribbon scrolls away; only then is the canvas above the page (`over` in `tick`). `.ground` is the white under Editing and About, below the canvas.
 
+## Seen once, then short (keep it this way)
+The transitions are told once, on the way down. Then `shorten` (main.js) gives the passed sections class `short`: the ribbon is two normal screens (the laid wall, drifting, and `.rb-work`, Selected work in plain HTML), Editing one screen with the finished photo (its steps run on their own clock, `edGo`), About one screen with the portrait as a picture. `tidy` decides when: at rest for what has been passed, on the way up for the section on screen; on touch only at rest with no finger down. Whatever is on screen must keep its exact place: the scroll is corrected by what the page lost. A reload tells everything again. The three cards and the portrait in HTML must match the canvas to the pixel (`placeWork`, `louBox`).
+
 ## Add a sport
-1. Photos in `PHOTOS` (config.js). 2. A fourth stream and card in ribbon.js (`RIBBON` order, lanes, `workCards`). 3. A `.rb-tag` button with `data-sport` in index.html.
+1. Photos in `PHOTOS` (config.js). 2. A fourth stream and card in ribbon.js (`RIBBON` order, lanes, `workCards`). 3. A `.rb-tag` button with `data-sport` in index.html, and its photo in `workTags` (main.js).
 
 ## Pending
 - The Editing "before" is simulated in the shader. Put a real unedited frame in `EDIT.before` (config.js) before launch.

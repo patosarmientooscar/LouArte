@@ -3,8 +3,8 @@
 // t is the flow clock: it runs by time and a scroll adds at most half as much again (main.js).
 import { Vector3, Quaternion, Euler } from './vendor/three.module.min.js';
 import { Path, stream, timing } from './stream.js';
-import { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, ease, clamp, smooth } from './timing.js';
-export { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, ease, clamp, smooth };
+import { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, louBox, ease, clamp, smooth } from './timing.js';
+export { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, louBox, ease, clamp, smooth };
 
 export const VH = 2 * 10 * Math.tan(35 * Math.PI / 360);
 const TAU = Math.PI * 2;
@@ -57,12 +57,6 @@ export function editing(o, i, L, t, V) {
 // Tiles cover the portrait with 4:5 cells, finer on the curls, the hands and the camera. They carry sports photos clipped to his
 // silhouette; then his photo comes through them in one soft wave from the camera outwards (card shader, uWave). No tile turns.
 export const LOU = { w: 1159, h: 1932, focusY: .12, cam: [250, 1150] };
-// where the portrait sits (px): a framed picture on the right, or at the top on a phone
-export const louBox = V => {
-  const bar = V.W <= 820 ? 64 : 84, h = V.stack ? V.H * .4 : Math.min((V.H - bar) * .74, V.W * .5), w = h * .74;
-  const cx = V.stack ? V.W / 2 : V.W * .72, cy = V.stack ? bar + 18 + h / 2 : bar + (V.H - bar) / 2;
-  return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
-};
 let TILES = null;
 export function tiles(V, mask) {
   const key = V.W + 'x' + V.H + V.stack;

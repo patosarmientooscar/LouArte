@@ -1,5 +1,13 @@
 *{box-sizing:border-box}html,body{margin:0}
 .ribbon{height:815vh}   /* SET.total in ribbon.js, plus one screen: the page has its full length before the 3D part wakes */
+.rb-work{display:none}
+/* already seen: "You play" and "Selected work" are two normal screens (main.js, shorten) */
+.ribbon.short{height:auto}.short .rb-stage{position:relative}.short .rb-work{display:block;position:relative;height:100vh;height:100svh}
+.rb-work .rb-title,.rb-work .rb-tag{visibility:visible}
+.rb-work .rb-tag img{position:absolute;z-index:-1;left:0;bottom:calc(100% + 24px);width:var(--cw);height:calc(var(--cw)*1.25);max-width:none;border-radius:calc(var(--cw)*.05)}
+/* the only movement left: the three cards rise a little as they come in */
+.rb-work .rb-in{opacity:0;transform:translate3d(0,34px,0);transition:opacity .4s,transform .45s cubic-bezier(.22,.8,.16,1);transition-delay:calc(var(--i)*55ms)}
+.rb-work.in .rb-in{opacity:1;transform:none}.rb-work.now .rb-in{transition:none}
 .rb-gl{opacity:0}.rb-gl.up{opacity:1;transition:opacity .5s}
 .ribbon{--ground:#fff;--ink:#111;position:relative;background:var(--ground);color:var(--ink);font-family:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif}
 .rb-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
@@ -36,7 +44,7 @@
   .rb-steps{left:22px;right:22px;top:50%;bottom:0;padding:0 0 20px;justify-content:space-between}.rb-text h2{font-size:min(12.4vw,6.6svh)}
   .rb-lead{font-size:21px;margin:.4em 0 0}.rb-list{margin:12px 0 0;gap:6px;font-size:18px}.rb-list li{grid-template-columns:4.2em 1fr}
   .rb-trust{position:static;margin-top:10px;gap:14px;font-size:16.5px}.rb-trust img{height:66px}
-  .rb-title{top:12px}.rb-stroke{width:170px;margin-top:0}.rb-title h2{font-size:40px}.rb-tag{font-size:23px}.rb-tag::before{left:auto;right:calc(100% + 14px);bottom:calc(50% - var(--cw)*.625)}
+  .rb-title{top:12px}.rb-stroke{width:170px;margin-top:0}.rb-title h2{font-size:40px}.rb-tag{font-size:23px}.rb-tag::before,.rb-work .rb-tag img{left:auto;right:calc(100% + 14px);bottom:calc(50% - var(--cw)*.625)}
 }
 .rb-still{height:auto}.rb-still .rb-stage{position:relative;height:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:center}
 .rb-still .rb-gl{display:none}.rb-still .rb-trust{position:static;margin-top:40px}.rb-still .rb-text,.rb-still .rb-title{position:static;transform:none;visibility:visible;padding:8%}.rb-still .rb-vh{position:static;width:auto;height:auto;clip-path:none;padding:8%}.rb-still .rb-tag{display:none}

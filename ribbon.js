@@ -77,7 +77,7 @@ void main(){
 
 export async function mountRibbon(root, { photos, settings = {} }) {
   const S = { ...SET, ...settings }, N = S.cols * S.rows, P = photos.length;
-  const $ = s => root.querySelector(s), stage = $('.rb-stage'), tags = [...root.querySelectorAll('.rb-tag')], stroke = $('.rb-stroke mask path');
+  const $ = s => root.querySelector(s), stage = $('.rb-stage'), tags = [...root.querySelectorAll('.rb-stage .rb-tag')], stroke = $('.rb-stroke mask path');
   const still = () => { root.classList.add('rb-still'); root.style.height = ''; const g = document.createElement('div'); g.className = 'rb-grid'; for (const p of photos.slice(0, 9)) { const i = new Image(); i.src = p; i.alt = ''; i.loading = 'lazy'; g.append(i); } stage.prepend(g); };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return still();
   const small = Math.min(innerWidth, innerHeight) < 600; let r;
@@ -88,7 +88,6 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   const textEl = $('.rb-steps'), blocks = [['.rb-title', [...S.work, 99, 100]]].map(([sel, t]) => { const el = $(sel), h = el.querySelector('h2'), label = h.textContent.trim();
     h.innerHTML = `<span class="rb-vh">${label}</span><span aria-hidden="true">${label.split(' ').map(w => `<u>${[...w].map(c => `<i>${c}</i>`).join('')}</u>`).join(' ')}</span>`;
     return { el, t, letters: [...h.querySelectorAll('i')], lines: [...el.querySelectorAll('[data-line]')] }; });
-  root.style.height = `calc(${S.total} * 100vh + 100vh)`;
 
   /* photos into one texture array */
   const W = small ? 384 : 640, tex = await photoArray(r, photos, W, W * 1.25);
@@ -165,7 +164,9 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   const leave = s => sm5(S.open[0], S.open[1], s);
   let wall = 0, laid = 0, spin = 0, last = 0, vel = 0, lastS = 0;
   // called by the page's one loop. top: where the section's top edge is on screen (px). Returns true while it is on screen
-  function frame(top, dt) { if (top >= innerHeight || top + root.offsetHeight <= 0) return false; draw(clamp(-top / hgt, -1, S.total), dt); return true; }
+  // Once the section has been seen it is short (class on the section): the wall lies there and drifts, nothing else happens
+  function frame(top, dt) { if (root.classList.contains('short')) { if (top >= innerHeight || top + hgt <= 0) return false; draw(.9, dt); return true; }
+    if (top >= innerHeight || top + root.offsetHeight <= 0) return false; draw(clamp(-top / hgt, -1, S.total), dt); return true; }
   function draw(s, dt) {
     vel += ((s - lastS) / Math.max(dt, .008) - vel) * Math.min(1, dt * 6); lastS = s; const speed = Math.abs(vel) / 7;
     const hold = 1 - sm(S.open[0], S.exit[0], s), push = 1 + clamp(speed * 3, 0, .5); laid = sm(S.lay[1] - .3, S.lay[1] + .1, s);

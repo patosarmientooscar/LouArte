@@ -32,3 +32,10 @@ export function workCards(root) {
   const k = tall ? Math.min(W * .5, (free - 28) / 3.75) : Math.min(H * .46, W * .262, free / 1.25);
   return { k, dx: tall ? 0 : k * 1.12, dy: tall ? k * 1.25 + 14 : 0, y: top + free / 2 };
 }
+
+// where the portrait sits (px): a framed picture on the right, or at the top on a phone
+export const louBox = V => {
+  const bar = V.W <= 820 ? 64 : 84, h = V.stack ? V.H * .4 : Math.min((V.H - bar) * .74, V.W * .5), w = h * .74;
+  const cx = V.stack ? V.W / 2 : V.W * .72, cy = V.stack ? bar + 18 + h / 2 : bar + (V.H - bar) / 2;
+  return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+};

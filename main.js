@@ -1,5 +1,5 @@
 import { CONFIG, PHOTOS, HERO as HEROES, GOLD, EDIT, RIBBON } from './config.js';
-import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards } from './timing.js';
+import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards, louBox } from './timing.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const VER = new URL(import.meta.url).search;   // the version in index.html
@@ -146,6 +146,13 @@ function still() {
 // The 3D part (three.js, the photos after the hero, the travelling cards) starts with the first touch, scroll, key or mouse move:
 // the first screen opens without it. Its files are fetched before that, quietly, so it is there when it is needed.
 let ribbon = null, pace = () => {}; const ribbonEl = $('.ribbon');
+// Selected work as a normal screen, for when the long way there has already been seen: same title, same three cards, same places
+const workEl = $('.rb-work'), workTags = $$('.rb-stage .rb-tag').map((t, i) => { const w = document.createElement('div'), b = t.cloneNode(true), im = new Image(); w.className = 'rb-in'; w.style.setProperty('--i', i); im.alt = ''; im.decoding = 'async'; im.dataset.src = `photos/card/${RIBBON[[0, 7, 2][i]]}.webp`; b.prepend(im); w.append(b); workEl.append(w); return b; });
+{ const t = $('.rb-stage .rb-title').cloneNode(true); t.querySelector('mask').remove(); t.querySelector('path').removeAttribute('mask'); workEl.prepend(t); }
+function placeWork() {
+  const c = workCards(ribbonEl), W = ribbonEl.clientWidth, tall = W < 761;   // like words() in ribbon.js
+  workTags.forEach((t, l) => { t.style.setProperty('--cw', c.k.toFixed(1) + 'px'); const x = tall ? W / 2 + c.k * .5 + 14 : W / 2 + (l - 1) * c.dx - c.k / 2, y = tall ? c.y + (l - 1) * c.dy - 14 : c.y + c.k * .625 + 24; t.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; });
+}
 const signs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'];
 const awake = new Promise(go => { const f = () => { signs.forEach(s => removeEventListener(s, f)); go(); }; signs.forEach(s => addEventListener(s, f, { passive: true })); if (location.hash || scrollY > 0) f(); else pageUp.then(() => setTimeout(f, 15000)); });
 async function fetchAhead() {
@@ -260,13 +267,22 @@ async function run() {
     }
     // the cards wait behind Selected work; they pour into the program while the ribbon scrolls away and for a moment after
     V.wk = workCards(ribbonEl); secs.rb = { top: ribbonEl.getBoundingClientRect().top + scrollY, h: ribbonEl.offsetHeight };
-    const es = stops.find(s => s.name === 'editing'); stops[0].a1 = es.a0 - H * .82; es.go = es.a0 + H * .35; es.a0 += H * .35;
+    placeWork(); workEl.style.width = '';
+    const es = stops.find(s => s.name === 'editing');
+    if (short.rb) stops.shift(); else { stops[0].a1 = es.a0 - H * .82; es.go = es.a0 + H * .35; es.a0 += H * .35; es.a1 = Math.max(es.a1, es.a0); }
     // the light ground under Editing and About (the canvas draws on top of it)
     const gr = $('.ground'); gr.style.top = secs.editing.top + 'px'; gr.style.height = secs.about.top + secs.about.h - secs.editing.top + 'px';
-    const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
+    { const b = louBox(V), l = $('.lou').style; l.left = b.x0 + 'px'; l.top = b.y0 + 'px'; l.width = b.x1 - b.x0 + 'px'; l.height = b.y1 - b.y0 + 'px'; l.clipPath = `inset(0 0 ${Math.max(0, b.y1 - b.y0 - (b.x1 - b.x0) * 1.25).toFixed(2)}px 0)`; }   // the four rows of pieces end there
+    const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about'); if (short.ab) { const a = $('#about'), v = secs.abOver + 'px'; if (a.style.getPropertyValue('--over') !== v) { a.style.setProperty('--over', v); return measure(); } }
     maxY = document.documentElement.scrollHeight - Math.min(H, innerHeight); heroDraw(slots[front]); if (slide < 0) heroDraw(slots[1 - front], HERO[(heroAt + 1) % HERO.length]);
   }
   function stateAt(y) {
+    const st = scrollState(y), now = performance.now();
+    if (short.ed && st.a === 'editing') st.La = edAt(now);                                            // by its own clock, not by the scroll
+    if (short.ab) return now < abHold ? { ...st, a: 'about', b: 'about', p: 0, La: abL, Lb: 0 } : { ...st, a: 'editing', b: 'editing', p: 0, La: short.ed ? edAt(now) : 1, Lb: 0 };   // the portrait is a picture now
+    return st;
+  }
+  function scrollState(y) {
     for (let k = 0; k < stops.length; k++) {
       const s = stops[k], n = stops[k + 1];
       if (y < s.a1 || !n) return { k, a: s.name, b: s.name, p: 0, La: s.a1 > s.a0 ? clamp((y - s.a0) / (s.a1 - s.a0)) : 0, Lb: 0 };
@@ -276,17 +292,52 @@ async function run() {
   // where a sticky stage is in the viewport
   const stageTop = (id, y) => { const s = secs[id]; return s.top - y > 0 ? s.top - y : Math.min(0, s.top + s.h - H - y); };
   lenis = new Lenis({ lerp: .11, wheelMultiplier: .9, touchMultiplier: 1, syncTouch: false, autoRaf: false });
+  /* ---------- what has been seen stays finished ----------
+     The transitions are told once, on the way down. After that each section is one normal screen with its result, so the way back up is short:
+     You play (photos laid, drifting), Selected work, Editing (the finished photo), About (the portrait). A reload tells everything again.
+     Sections shrink only where it cannot be seen: the stage on screen keeps its exact place and the scroll is corrected by the same amount */
+  const short = { rb: false, ed: false, ab: false }, seen1 = { ed: false, ab: false }; let abHold = 0, abL = 1, still0 = 0, touching = 0, travel = 0, climb = 0, edRun = { from: 1, to: 1, t: 0, d: 1 };
+  const edAt = now => lerp(edRun.from, edRun.to, ease(clamp((now - edRun.t) / edRun.d))), edGo = (to, from = edAt(performance.now()), d = clamp(Math.abs(to - from) * 2600, 500, 1900)) => { edRun = { from, to, t: performance.now(), d }; };
+  function shorten(what, anchor, at, glide = !at) {   // anchor: what must not move (a section that stays long, or the stage of the one that shrinks). at: or the place to go to
+    const st = state, rest = lenis.isScrolling === 'smooth' ? lenis.targetScroll - lenis.animatedScroll : 0, before = anchor?.getBoundingClientRect().top, La = st?.a === 'about' ? st.La : 1;
+    if (what.ed && !short.ed) { const L = st?.a === 'editing' && !st.p ? st.La : 1; edGo(1, L); }
+    if (what.ab && !short.ab) { const done = La >= ABOUT.wave[1]; abL = La; abHold = performance.now() + (done ? 160 : 450); $('.lou').classList.toggle('soft', !done); }
+    for (const [k, el] of [['rb', ribbonEl], ['ed', $('#editing')], ['ab', $('#about')]]) if (what[k] && !short[k]) { short[k] = true; el.classList.add('short'); }
+    if (short.rb) for (const t of workTags) { const i = t.firstChild; if (!i.src) i.src = i.dataset.src; }
+    history.scrollRestoration = 'manual'; measure(); lenis.resize();
+    let y = at ? at() : scrollY + anchor.getBoundingClientRect().top - before;
+    if (what.ab && st?.a === 'about' && anchor?.matches('.about .stage') && Math.abs(before) < 1) y = secs.abStop.a0 + La * (secs.abStop.a1 - secs.abStop.a0);   // a phone's text stays at the line it was
+    lenis.scrollTo(y, { immediate: true, force: true }); lastY = y; if (Math.abs(rest) > 2 && glide) lenis.scrollTo(y + rest, { lerp: .11 });
+  }
+  // looked at on every frame. When the page is at rest, everything already passed shrinks; on the way up, also the section on screen
+  function tidy(y, st, now) {
+    if (st.a === 'editing' && !st.p && st.La > .6 && y >= secs.editing.top) seen1.ed = true; if (st.a === 'about' && st.La >= ABOUT.wave[1]) seen1.ed = seen1.ab = true;
+    if (short.rb && short.ed && short.ab || now < travel || touching || !gl?.ready || box.open || gal.open) return;
+    const rest = now - still0 > 140, touch = matchMedia('(hover:none)').matches; if (touch && !rest) return;   // never move the page under a finger or while it glides
+    if (rest && short.rb) { const k = !short.ed && seen1.ed && y <= secs.editing.top - H ? 'ed' : !short.ab && seen1.ab && y <= secs.about.top - H ? 'ab' : null; if (k) return shorten({ [k]: 1 }, ribbonEl); }   // seen, and now below the screen
+    if (rest && short.rb && !short.ed && seen1.ed && y < secs.editing.top) return shorten({ ed: 1 }, ribbonEl);
+    const going = climb < -H * .06, ab = $('.about .stage'), edS = $('.ed-stage');
+    if (st.a === 'about') { const done = st.La >= ABOUT.wave[1]; if (rest || going) { if (!short.ab && (going || done)) shorten({ rb: 1, ed: 1, ab: 1 }, ab); else if (!short.rb || !short.ed) shorten({ rb: 1, ed: 1 }, $('#about')); } return; }
+    if (st.a === 'editing' && !st.p) { if (going && !short.ed && y >= secs.editing.top - 1) shorten({ rb: 1, ed: 1 }, edS); else if (rest && !short.rb && y >= secs.editing.top) shorten({ rb: 1 }, $('#editing')); return; }
+    if (short.rb || st.a !== 'work' || st.p) return;
+    const s = (y - secs.rb.top) / H;
+    if (s >= 6.75 && going) { workEl.classList.add('in', 'now'); const gone = -V.rbY; shorten({ rb: 1 }, null, () => secs.rb.top + H + gone, true); setTimeout(() => workEl.classList.remove('now'), 100); }
+    else if (s > 1.9 && climb < -H * .55) { shorten({ rb: 1 }, null, () => secs.rb.top); $('.rb-stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); climb = 0; }   // turned back half way: straight to the finished wall
+  }
+  for (const [e, n] of [['touchstart', 1], ['touchend', 0], ['touchcancel', 0]]) addEventListener(e, ev => { touching = n || ev.touches.length; still0 = performance.now(); }, { passive: true });
+  new IntersectionObserver(([e]) => { if (e.intersectionRatio > .18) workEl.classList.add('in'); else if (!e.isIntersecting) workEl.classList.remove('in'); }, { threshold: [0, .2] }).observe(workEl);
+
   const target = id => {
     if (!id || id === 'top') return 0; if (id === 'contact') return maxY;
-    if (id === 'work') return secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
+    if (id === 'work') return short.rb ? secs.rb.top + H : secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
     const el = document.getElementById(id); if (!el) return null; const s = stops.find(s => s.el === el), a0 = s && (s.go ?? s.a0); return s ? a0 + (s.a1 - a0) * .02 : el.offsetTop;
   };
   // press Pick, Crop or Color (in the list or in the program): the page travels to that moment of the edit
-  const stepAt = [.16, .61, .975], toStep = i => { const s = stops.find(x => x.name === 'editing'), y = s.a0 + (s.a1 - s.a0) * stepAt[i]; lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / H * 1.1, .9, 2), easing: ease, force: true }); };
+  const stepAt = [.16, .61, .975], toStep = i => { if (short.ed) { edGo(stepAt[i]); if (Math.abs(scrollY - secs.editing.top) > 4) lenis.scrollTo(secs.editing.top, { duration: .9, easing: ease, force: true }); return; } const s = stops.find(x => x.name === 'editing'), y = s.a0 + (s.a1 - s.a0) * stepAt[i]; travel = performance.now() + 2200; lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / H * 1.1, .9, 2), easing: ease, force: true }); };
   const edStageEl = $('.ed-stage'), modeAt = e => modes.findIndex(m => { const r = m.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; });
   edStageEl.addEventListener('click', e => { const li = e.target.closest('.steps li'), i = li ? steps.indexOf(li) : modeAt(e); if (i >= 0) toStep(i); });
   edStageEl.addEventListener('pointermove', e => { edStageEl.style.cursor = e.target.closest('.steps li') || modeAt(e) >= 0 ? 'pointer' : ''; });
-  const goto = (id, now) => { const y = target(id); if (y === null) return; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4), easing: ease, force: true }); };
+  const goto = (id, now) => { const y = target(id); if (y === null) return; if (!now) travel = performance.now() + clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4) * 1000 + 60; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4), easing: ease, force: true }); };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
   // the three cards open their sport
   for (const t of $$('.rb-tag, .rb-sports button')) t.addEventListener('click', () => gallery(t.dataset.sport));
@@ -353,17 +404,18 @@ async function run() {
     const rbTop = secs.rb.top - y, rbBottom = rbTop + secs.rb.h, rbOn = rbTop < H && rbBottom >= H;   // the ribbon comes in or fills the screen
     // the logo: two copies, cut exactly where the white page passes under it. The bar: away on the way down, back on the way up
     const cut = clamp((rbTop - brandY) / brandH); if (cut !== brandCut) { brandCut = cut; bDark.style.clipPath = `inset(${(cut * 100).toFixed(1)}% 0 0 0)`; bLight.style.clipPath = `inset(0 0 ${((1 - cut) * 100).toFixed(1)}% 0)`; }
-    const dy = y - lastY; lastY = y; up = dy < 0 ? Math.min(0, up) + dy : dy > 0 ? Math.max(0, up) + dy : up; const want = y < H * .9 ? false : up < -24 ? true : up > 8 ? false : pillOn; if (want !== pillOn) { pillOn = want; pill.classList.toggle('on', want); }
+    const dy = y - lastY; lastY = y; climb = ms < travel || dy > 0 ? 0 : climb + dy;   // climb: how far the visitor, not the menu, has gone up
+     up = dy < 0 ? Math.min(0, up) + dy : dy > 0 ? Math.max(0, up) + dy : up; const want = y < H * .9 ? false : up < -24 ? true : up > 8 ? false : pillOn; if (want !== pillOn) { pillOn = want; pill.classList.toggle('on', want); }
     const lifted = y - (secs.about.top + secs.about.h - H);   // px of footer showing
     if (lifted > H * (isStack() ? .7 : .74) !== ctaLight) { ctaLight = !ctaLight; cta.classList.toggle('light', ctaLight); }
-    setNav(lifted > 40 ? 'contact' : rbOn ? (rbBottom < H * 2.2 ? 'work' : null) : owner[st.p > .5 ? st.b : st.a] || null);
+    setNav(lifted > 40 ? 'contact' : rbOn ? ((short.rb ? rbTop < -H * .5 : rbBottom < H * 2.2) ? 'work' : null) : short.ab ? (y > secs.about.top - H * .5 ? 'about' : 'editing') : owner[st.p > .5 ? st.b : st.a] || null);
 
     // sticky stages that the canvas follows
-    V.rbY = Math.min(0, rbBottom - H); const edTop = stageTop('editing', y);
+    if (Math.abs(dy) > .3) still0 = ms; V.rbY = Math.min(0, rbBottom - H); const edTop = stageTop('editing', y);
     V.edY = edTop; V.abY = stageTop('about', y);
     if (secs.abOver) { const A = secs.abStop, k = smooth(.05, .9, clamp((y - A.a0) / (A.a1 - A.a0))); aboutIn.style.transform = `translate3d(0,${(-secs.abOver * k).toFixed(1)}px,0)`; }
     // while the photos pour out of the three cards they fly above the page; otherwise the page's own layers are on top
-    const ov = st.a === 'work' && st.p > 0; if (ov !== over) { over = ov; $('#gl').style.zIndex = ov ? 3 : ''; }
+    const ov = st.a === 'work' && st.p > 0 || short.rb && rbBottom > 0 && rbBottom < H; if (ov !== over) { over = ov; $('#gl').style.zIndex = ov ? 3 : ''; }
     st.wave = st.a === 'about' ? 1.5 * smooth(ABOUT.wave[0], ABOUT.wave[1], st.La) : 0;
 
     // editing
@@ -375,16 +427,16 @@ async function run() {
     if (box.open || gal.open) return;
     const rbDrawn = ribbon?.frame(rbTop, dt);
     // the site's cards are only on screen once the ribbon starts to leave; until then their canvas is not even there
-    const on = !!gl?.ready && rbBottom < H; if (on !== glOn) { glOn = on; $('#gl').style.visibility = on ? '' : 'hidden'; }
+    const on = !!gl?.ready && rbBottom < H && (!short.ab || ms < abHold || edTop > -H); if (on !== glOn) { glOn = on; $('#gl').style.visibility = on ? '' : 'hidden'; }
     pace(gap, on || rbDrawn);
-    if (!on) return;
-    gl.frame(st, flow, dt, L);
+    if (on) gl.frame(st, flow, dt, L);
+    tidy(y, st, ms);   // last: this frame is drawn, and what shrinks now looks the same in the next one
 
   }
   let seen = ''; const look = () => { const k = [root.clientWidth, heroH(), document.body.offsetHeight].join(); if (k !== seen) { seen = k; measure(); } };
   look(); addEventListener('resize', look); new ResizeObserver(look).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
-  window.__lou = { heroTest, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, get gl() { return gl; }, V, secs: () => secs };
+  window.__lou = { heroTest, short, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, get gl() { return gl; }, V, secs: () => secs };
   requestAnimationFrame(ms => { prev = ms; tick(ms); });
   heroFirst.then(() => { if (heroDraw(slots[0])) requestAnimationFrame(() => { $('.hero').classList.add('up'); clearTimeout(window.heroWait); }); else $('.hero').classList.add('plain'); });   // the photo and the colours come in behind the heading
 
@@ -397,6 +449,6 @@ async function run() {
     const [{ mountRibbon }, { Cards }, gpu] = await Promise.all([import('./ribbon.js'), import('./cards.js'), import('./gpu.js')]); pace = gpu.pace; await pause();
     ribbon = await mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`) }); $('.rb-gl').classList.add('up'); await pause();
     const g = new Cards($('#gl'), { small, shared: V }); await pause(); g.size(W, H, isStack()); await g.load(all, cardUrl, undefined, { stamp: CONFIG.stamp, edit: EDIT });
-    gl = g; measure(); gl.ready = true; readHisto();
+    gl = g; measure(); gl.ready = true; readHisto(); $('.lou').loading = 'eager';
   } catch (e) { fail(e); }
 }
