@@ -18,9 +18,9 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Nothing else: no invented clients, numbers, awards or quotes.
 
 ## Visual constraints from the brief
-- Black #000 and white #fff; other colour comes from the photos, the hero heading takes its gradient from each photo, and gold #ffcb2e marks hover. Every colour a CSS variable.
+- Black #000 and white #fff; other colour comes from the photos, the hero heading is gold, and gold #ffcb2e marks hover. Every colour a CSS variable.
 - Anton (one weight, capitals, never fake bold) for the logo and headings; Sofia Sans Extra Condensed for lighter titles (600) and all text (400-500), 22-24 px on desktop, 20 on a phone. Not Inter, Roboto or Arial.
-- Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; one clean colour per photo, each different, vertical, with white in the middle of the letters; no texture and no moving gradient.
+- Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; the same dark gold on every photo, vertical, with white in the middle of the letters; no other colours, no texture, no movement.
 - After the hero: "You play. We make it look legendary.", "One game. The frames everyone shares.", Ideate / Create / Deliver in one line each, and "Trusted by University of New Haven" (Oscar confirmed the university approved the name and the logo) with the Chargers logo and the four sports, which open their photos. Photos are laid down beside it with no visible division. Then the carousel with "We are built for big games", a short river and three cards under "Selected work".
 - No black sports section: Editing follows Selected work directly. Editing is white, small and thin: the program on the left, a plain list 01 Pick, 02 Crop, 03 Color on the right, the current step dark and the others grey (numbers belong only here: it is a real sequence).
 - About is white and small: text on the left, a framed portrait on the right; the silhouette made of photos turns straight into his picture.

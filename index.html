@@ -19,10 +19,12 @@
 <link rel="preload" href="assets/fonts/sofia-sans-extra-condensed.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="photos/hero/38.webp" as="image" fetchpriority="high" media="(min-width:821px)">
 <link rel="preload" href="photos/hero-m/38.webp" as="image" fetchpriority="high" media="(max-width:820px)">
-<link rel="modulepreload" href="config.js">
-<link rel="modulepreload" href="timing.js">
-<link rel="stylesheet" href="ribbon.css">
-<link rel="stylesheet" href="style.css">
+<!-- v=10: raise this number in every place below when files change, so a phone never mixes old and new files -->
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=10","./timing.js":"./timing.js?v=10","./cards.js":"./cards.js?v=10","./formations.js":"./formations.js?v=10","./stream.js":"./stream.js?v=10","./ribbon.js":"./ribbon.js?v=10","./gpu.js":"./gpu.js?v=10"}}</script>
+<link rel="modulepreload" href="config.js?v=10">
+<link rel="modulepreload" href="timing.js?v=10">
+<link rel="stylesheet" href="ribbon.css?v=10">
+<link rel="stylesheet" href="style.css?v=10">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Lourenço Duarte Fernandes","alternateName":"LouArte","jobTitle":"Sports photographer",
  "homeLocation":{"@type":"Place","name":"New Haven, Connecticut, USA"},"email":"mailto:lourencodfernandes@icloud.com",
@@ -40,18 +42,19 @@
 
 <main>
   <section class="hero" id="top" data-scene="work">
+    <script>/* if the photo is not up in time, show it plainly */ heroWait = setTimeout(function () { document.getElementById("top").classList.add("plain") }, 5000)</script>
     <div class="stage hero-stage">
       <div class="hero-photo hero-back">
-        <div class="slide"><img class="hero-img" alt="" decoding="async"></div>
-        <div class="slide"><img class="hero-img" alt="" decoding="async"></div>
+        <div class="slide"><canvas class="hero-img"></canvas></div>
+        <div class="slide"><canvas class="hero-img"></canvas></div>
       </div>
       <h1 class="hero-claim"><span class="vh">LouArte, sports photographer in New Haven, Connecticut. </span><span class="claim-line"><span class="w-for">Built for</span> <br class="m-br"><span class="w-the">the moment</span></span></h1>
       <svg class="claim-svg" width="0" height="0" aria-hidden="true"><clipPath id="claim-cut" clipPathUnits="userSpaceOnUse"></clipPath></svg>
       <div class="claim-shadow" aria-hidden="true"></div>
-      <div class="claim-fx" aria-hidden="true"><div class="cg"></div><div class="cg"></div></div>
+      <div class="claim-fx" aria-hidden="true"><div class="cg"></div></div>
       <div class="hero-photo hero-front" aria-hidden="true">
-        <div class="slide"><img class="hero-cut" alt="" decoding="async"></div>
-        <div class="slide"><img class="hero-cut" alt="" decoding="async"></div>
+        <div class="slide"><canvas class="hero-cut"></canvas></div>
+        <div class="slide"><canvas class="hero-cut"></canvas></div>
       </div>
       <div class="hero-shade" aria-hidden="true"></div>
       <nav class="hero-nav" aria-label="Sections"><a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
@@ -177,6 +180,6 @@
 </dialog>
 
 <script src="vendor/lenis.min.js" defer></script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=10"></script>
 </body>
 </html>

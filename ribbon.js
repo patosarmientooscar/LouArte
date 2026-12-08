@@ -165,7 +165,7 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   const leave = s => sm5(S.open[0], S.open[1], s);
   let wall = 0, laid = 0, spin = 0, last = 0, vel = 0, lastS = 0;
   // called by the page's one loop. top: where the section's top edge is on screen (px). Returns true while it is on screen
-  function frame(top, dt) { if (top >= innerHeight || top + root.offsetHeight <= 0) return false; draw(clamp(-top / innerHeight, -1, S.total), dt); return true; }
+  function frame(top, dt) { if (top >= innerHeight || top + root.offsetHeight <= 0) return false; draw(clamp(-top / hgt, -1, S.total), dt); return true; }
   function draw(s, dt) {
     vel += ((s - lastS) / Math.max(dt, .008) - vel) * Math.min(1, dt * 6); lastS = s; const speed = Math.abs(vel) / 7;
     const hold = 1 - sm(S.open[0], S.exit[0], s), push = 1 + clamp(speed * 3, 0, .5); laid = sm(S.lay[1] - .3, S.lay[1] + .1, s);

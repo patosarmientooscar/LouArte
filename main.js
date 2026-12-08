@@ -1,7 +1,8 @@
-import { CONFIG, PHOTOS, HERO as HEROES, EDIT, RIBBON } from './config.js';
+import { CONFIG, PHOTOS, HERO as HEROES, GOLD, EDIT, RIBBON } from './config.js';
 import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards } from './timing.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const VER = new URL(import.meta.url).search;   // the version in index.html
 const root = document.documentElement, HERO = HEROES.filter(h => !(h.wide && innerWidth <= 820));
 const all = Object.entries(PHOTOS).flatMap(([sport, l]) => l.map(p => ({ ...p, sport })));
 const byId = Object.fromEntries(all.map(p => [p.id, p]));
@@ -9,7 +10,6 @@ const small = Math.min(innerWidth, innerHeight) < 600;
 const full = p => CONFIG.hd ? `photos/full/${p.id}.jpg` : `photos/${p.id}.webp`;
 const cardUrl = p => CONFIG.hd ? `photos/card/${p.id}.webp` : `photos/${p.id}.webp`;
 const lerp = (a, b, k) => a + (b - a) * k;
-const barH = () => 0;   // the hero photo fills the whole screen
 const isStack = () => innerWidth <= 820;
 // the two families, read from style.css (--display, --text) so the heading font changes in one place
 const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(), TEXT = () => getComputedStyle(root).getPropertyValue('--text').trim();
@@ -45,7 +45,7 @@ gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs butto
 /* ---------- type that fills its space ---------- */
 const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scrollWidth, el.offsetHeight]; };
 function fitType() {
-  const W = root.clientWidth, H = innerHeight, pad = parseFloat(getComputedStyle($('.hero-foot')).left), st = isStack();
+  const W = root.clientWidth, H = $('.hero-stage').clientHeight, pad = parseFloat(getComputedStyle($('.hero-foot')).left), st = isStack();
   // "Built for the moment": one line between the margins; on a phone two lines, the longer one as wide as the screen allows
   const cl = $('.hero-claim'), wf = $('.w-for'), wt = $('.w-the'); cl.style.transform = 'none'; cl.style.fontSize = '100px';
   const y0 = cl.parentElement.getBoundingClientRect().top;   // the hero may be scrolled away when the window changes size
@@ -59,103 +59,71 @@ function fitType() {
   cl.style.transform = `translate3d(0,${(-(capTop + base + (n - 1) * lh) / 2).toFixed(1)}px,0)`;
   // where the player stands: in the gap between "for" and "the" (a phone breaks the line there, so the middle)
   const a = wf.getBoundingClientRect(), b = wt.getBoundingClientRect();
-  HG.x = st ? W / 2 : (a.right + b.left) / 2; HG.y = (innerHeight - barH()) / 2;
+  HG.x = st ? W / 2 : (a.right + b.left) / 2; HG.y = H / 2;
   // every capital's box (area px), so the layout can count how much of the heading a player hides
-  const capH = mt.actualBoundingBoxAscent, fa = mt.fontBoundingBoxAscent, bh = barH(), cr = document.createRange(); HG.letters = [];
+  const capH = mt.actualBoundingBoxAscent, fa = mt.fontBoundingBoxAscent, bh = 0, cr = document.createRange(); HG.letters = [];
   for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
     const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top - y0 + fa - capH - bh, r.right, r.top - y0 + fa - bh, tn.data[i].toUpperCase()]); } }
-  HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear(); claimMask(fs);
+  HG.key = W + 'x' + H + ':' + fs.toFixed(1); claimMask(fs);
 }
 
 /* ---------- the heading's finish: colours of the photo, a light that crosses it, print grain ---------- */
 // The letters are a vector stencil (set once per size). Behind it everything moves by transform and opacity only, so it costs nothing
-const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $$('.cg'); let cgOn = 0, rows = [], inkNow = null;   // rows: top and height of each line of capitals, inside the stencil
+const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $('.cg'); let rows = [];   // rows: top and height of each line of capitals, inside the stencil
 let maskKey = '';
 function claimMask(fs) {
   if (maskKey === HG.key) return; maskKey = HG.key;
   const L = HG.letters; if (!L.length) return; const d = Math.min(devicePixelRatio || 1, 2), x0 = Math.min(...L.map(l => l[0])) - 40, x1 = Math.max(...L.map(l => l[2])) + 40, y0 = Math.min(...L.map(l => l[1])) - 40, y1 = Math.max(...L.map(l => l[3])) + 40, w = x1 - x0, h = y1 - y0;
   const c = document.createElement('canvas'); c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'); x.scale(d, d); x.font = `400 ${fs}px ${DISPLAY()}`; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
   const letters = () => { for (const l of L) x.fillText(l[4], l[0] - x0, l[3] - y0); };
-  rows = [...new Set(L.map(l => Math.round(l[1])))].map(t => { const l = L.find(q => Math.round(q[1]) === t); return [l[1] - y0, l[3] - l[1]]; }); if (inkNow) for (const el of cg) inkRows(el, inkNow);
+  rows = [...new Set(L.map(l => Math.round(l[1])))].map(t => { const l = L.find(q => Math.round(q[1]) === t); return [l[1] - y0, l[3] - l[1]]; }); gild();
   $('#claim-cut').innerHTML = L.map(l => `<text x="${(l[0] - x0).toFixed(2)}" y="${(l[3] - y0).toFixed(2)}">${l[4]}</text>`).join(''); $('#claim-cut').style.fontSize = fs + 'px';
   x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 6 * d; letters(); fxShadow.replaceChildren(c);
   for (const el of [fx, fxShadow]) { el.style.left = x0 + 'px'; el.style.top = y0 + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; }
 }
 // colour at the top and the foot of every line of letters, white through the middle. Nothing in it moves
-const inkOf = ([deep, hot]) => `linear-gradient(to bottom,${deep} 0%,${hot} 20%,color-mix(in srgb,${hot} 42%,#fff) 33%,#fff 45%,#fff 55%,color-mix(in srgb,${hot} 42%,#fff) 67%,${hot} 80%,${deep} 100%)`;
-const inkRows = (el, h) => { el.style.backgroundImage = rows.map(() => inkOf(h.ink)).join(','); el.style.backgroundSize = rows.map(r => `100% ${r[1].toFixed(1)}px`).join(','); el.style.backgroundPosition = rows.map(r => `0 ${r[0].toFixed(1)}px`).join(','); };
-function claimInk(h, now) { cgOn = 1 - cgOn; inkNow = h; inkRows(cg[cgOn], h); cg[cgOn].style.zIndex = 1; cg[1 - cgOn].style.zIndex = 0; if (now) { cg[cgOn].style.clipPath = ''; return; }
-  // the new colours cross the letters with the photo that brings them
-  const from = slideDir > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'; cg[cgOn].animate([{ clipPath: from }, { clipPath: 'inset(0 0 0 0)' }], { duration: CONFIG.heroSlide, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); }
+const pale = c => '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * .42).toString(16).padStart(2, '0')).join('');
+const inkOf = ([deep, hot]) => `linear-gradient(to bottom,${deep} 0%,${hot} 20%,${pale(hot)} 33%,#fff 45%,#fff 55%,${pale(hot)} 67%,${hot} 80%,${deep} 100%)`;
+function gild() { cg.style.backgroundImage = rows.map(() => inkOf(GOLD)).join(','); cg.style.backgroundSize = rows.map(r => `100% ${r[1].toFixed(1)}px`).join(','); cg.style.backgroundPosition = rows.map(r => `0 ${r[0].toFixed(1)}px`).join(','); }
 
 /* ---------- hero: photo, heading, the player in front ---------- */
 // Two slots; each has the photo (behind the heading) and its cut-out (in front of it), always with the same transform
 const HG = { x: 0, y: 0, letters: [] };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
-const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j] }));
-const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring');
+// Each slot has two canvases, the photo and the athlete in front of the letters. Both are drawn in the same moment, from images that
+// are already decoded, with one rectangle: the athlete can never be seen twice or out of place, whatever the phone does with its images
+const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j], key: '' }));
+const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring'), heroStage = $('.hero-stage');
+const heroW = () => heroStage.clientWidth, heroH = () => heroStage.clientHeight;   // the stage, not the window: a phone's window grows and shrinks with its address bar
 const lite = innerWidth <= 820, heroSrc = h => `photos/${lite ? 'hero-m' : 'hero'}/${h.id}.webp`, cutSrc = h => lite ? `photos/hero-m/front-${h.id}.webp` : `photos/front/front-${h.id}.webp`;   // phones get smaller files
-// Where a hero photo sits on a W x H area: the values in HERO are for 1440 x 816; the player keeps his size next to the
-// heading and stands in its gap; the photo always covers the area, the stamp stays below it, face and ball stay in view
-function heroBox(h, im, W, H) {
-  const id = h.id + '|' + W + 'x' + H + '|' + HG.key, memo = heroFit.get(id); if (memo) return memo;
-  const A = CUTA[h.id], [nw, ch] = h.size, kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
-  const k0 = Math.max(kr * W / 1440, W / nw, H / ch), Py = (816 / 2 - h.dy) / kr;
-  // the allowed range at scale k: the photo covers the area (stamp below it), face and ball inside it
-  const [x0, y0, x1, y1] = h.keep, m = 14, foot = isStack() ? 120 : 90;
-  // covering the area always wins; inside that, face and ball stay in view (or as close to it as the crop allows)
-  const one = (v, ca, cb, ka, kb) => clamp(ka <= kb ? clamp(v, ka, kb) : (ka + kb) / 2, ca, cb);
-  const axis = (ca, cb, ka, kb) => { const a = Math.max(ca, ka), b = Math.min(cb, kb); return a <= b ? [a, b] : [one(0, ca, cb, ka, kb), one(0, ca, cb, ka, kb)]; };
-  const range = k => [...axis(W - nw * k, 0, m - x0 * k, W - m - x1 * k), ...axis(H - ch * k, 0, m - y0 * k, H - foot - y1 * k)];
-  const place = k => [one(HG.x - h.cx * k, W - nw * k, 0, m - x0 * k, W - m - x1 * k), one(HG.y - Py * k, H - ch * k, 0, m - y0 * k, H - foot - y1 * k)];
-  let k = k0, [x, y] = place(k), hd = [];
-  // At most about two letters hidden: count how much of each capital the player covers; if it is too much, find the
-  // nearest placement (and, if it must, a slightly closer crop) that brings it down. Desktop layouts stay as measured;
-  // a phone's two short lines usually need it.
-  if (A && HG.letters?.length) {
-    const hidden = (px, py, k) => { let s = 0; for (const [l, t, r, b] of HG.letters) { let n = 0;
-      for (let a = 0; a < 3; a++) for (let c = 0; c < 4; c++) { const u = ((l + (a + .5) / 3 * (r - l)) - px) / k * A.s | 0, v = ((t + (c + .5) / 4 * (b - t)) - py) / k * A.s | 0;
-        if (u >= 0 && v >= 0 && u < A.w && v < A.h && A.d[v * A.w + u] > 128) n++; }
-      s += n / 12; } return s; };
-    hd = [hidden(x, y, k)];
-    if (isStack() && hd[0] > HIDE) {   // on a computer the photos stay where config.js puts them
-      let best = null;
-      for (const z of [1, 1.12, 1.25, 1.4]) {
-        const kz = k0 * z; if (z > 1 && ((x1 - x0) * kz > W - 2 * m || (y1 - y0) * kz > H - m - foot)) break;   // closer only while face and ball still fit
-        const [X0, X1, Y0, Y1] = range(kz);
-        for (let cx = X0; cx <= X1 + .1; cx += Math.max(5, (X1 - X0) / 24 || 1)) for (let cy = Y0; cy <= Y1 + .1; cy += Math.max(8, (Y1 - Y0) / 10 || 1)) {
-          const hz = hidden(cx, cy, kz), d = Math.hypot((cx + h.cx * kz - HG.x) / W, (cy + Py * kz - HG.y) / H);
-          const cost = Math.max(0, hz - HIDE + .1) * 4 + Math.max(0, .6 - hz) + d * 1.5 + (z - 1) * 3;
-          if (!best || cost < best[0]) best = [cost, cx, cy, kz];
-          if (Y1 - Y0 < 1) break; }
-      }
-      [, x, y, k] = best; hd.push(hidden(x, y, k));
-    }
-  }
-  const box = { x, y, k, hd }; if (A) heroFit.set(id, box); return box;
+// Where a hero photo sits on a W x H area. Computer: the values in HERO are for 1440 x 816, the athlete stands in the heading's gap.
+// Phone: h.m = [zoom, x, y], the point of the photo that goes to the middle of the screen. The photo always covers the area
+function heroBox(h, W, H) {
+  const [nw, ch] = h.size, cover = Math.max(W / nw, H / ch), inside = (v, size, area) => clamp(v, area - size, 0);
+  if (isStack()) { const k = cover * h.m[0]; return { k, x: inside(W / 2 - h.m[1] * k, nw * k, W), y: inside(H / 2 - h.m[2] * k, ch * k, H) }; }
+  const kr = h.w / nw, k = Math.max(kr * W / 1440, cover), Py = (816 / 2 - h.dy) / kr, [x0, y0, x1, y1] = h.keep, m = 14, foot = 90;
+  const one = (v, size, area, ka, kb) => inside(ka <= kb ? clamp(v, ka, kb) : (ka + kb) / 2, size, area);   // face and ball stay in view
+  return { k, x: one(HG.x - h.cx * k, nw * k, W, m - x0 * k, W - m - x1 * k), y: one(HG.y - Py * k, ch * k, H, m - y0 * k, H - foot - y1 * k) };
 }
-// the cut-outs' alpha, small, for counting hidden letters
-const CUTA = {}, heroFit = new Map(), HIDE = 2.9;   // HIDE: letters' worth of capitals a player may cover (counted by boxes, so partly covered letters add up; the reference layouts measure up to 2.8)
-function readAlpha(h, im) {
-  const s = .125, w = Math.round(h.size[0] * s), hh = Math.round(h.size[1] * s), c = document.createElement('canvas'); c.width = w; c.height = hh;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, hh); const d = x.getImageData(0, 0, w, hh).data, a = new Uint8Array(w * hh);
-  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; CUTA[h.id] = { w, h: hh, s, d: a }; heroFit.clear();
+const IMG = {}, heroLoaded = new Set();   // id -> [photo, cut-out]
+// An image counts as ready when it has arrived. decode() is only a help: iPhones refuse it now and then, and that must not leave a black screen
+const picture = (u, again = true) => new Promise((ok, no) => { const im = new Image(); im.onload = () => Promise.race([im.decode().catch(() => {}), new Promise(f => setTimeout(f, 1200))]).then(() => ok(im)); im.onerror = () => again ? setTimeout(() => picture(u, false).then(ok, no), 600) : no(new Error(u)); im.src = u; });
+function heroLoad(h) { return (IMG[h.id] ||= Promise.all([picture(heroSrc(h)), picture(cutSrc(h)).catch(() => null)]).then(p => { IMG[h.id].pair = p; heroLoaded.add(h.id); return true; }).catch(() => { delete IMG[h.id]; return false; })); }
+// draws photo and athlete of a slot, once per photo and screen size
+function heroDraw(sl, h = sl.h) {
+  const p = IMG[h.id]?.pair; if (!p) return false; const W = heroW(), H = heroH(), d = Math.min(devicePixelRatio || 1, 2), b = heroBox(h, W, H), key = [h.id, W, H, d, b.x.toFixed(1), b.y.toFixed(1), b.k.toFixed(4)].join();
+  if (key === sl.key) return true; sl.h = h; sl.key = key;
+  [sl.img, sl.cut].forEach((c, i) => { const w = Math.round(W * d), hh = Math.round(H * d); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, hh); x.imageSmoothingQuality = 'high'; if (p[i]) x.drawImage(p[i], b.x * d, b.y * d, h.size[0] * b.k * d, h.size[1] * b.k * d); });
+  return true;
 }
-const setSrc = (sl, h) => { sl.h = h; for (const im of [sl.img, sl.cut]) { im.style.width = h.size[0] + 'px'; im.style.height = h.size[1] + 'px'; } if (!sl.img.src.endsWith(heroSrc(h))) sl.img.src = heroSrc(h); if (!sl.cut.src.endsWith(cutSrc(h))) sl.cut.src = cutSrc(h);
-  sl.img.decode().catch(() => {}); sl.cut.decode().catch(() => {}); };   // decoded now, off the main thread, not when it first shows
-setSrc(slots[0], HERO[0]);
-let heroAt = 0, heroClock = 0, slide = -1, slideDir = 1, paused = false;
-slots[0].img.alt = HERO[0].alt; claimInk(HERO[0], true);
+const heroName = (sl, t) => { for (const [k, v] of [['role', 'img'], ['aria-label', t]]) t ? sl.img.setAttribute(k, v) : sl.img.removeAttribute(k); };
+let heroAt = 0, heroClock = 0, slide = -1, slideDir = 1, paused = false, front = 0;
+heroName(slots[0], HERO[0].alt);
 pauseBtn.onclick = () => { paused = !paused; pauseBtn.setAttribute('aria-pressed', paused); pauseBtn.setAttribute('aria-label', paused ? 'Play the photos' : 'Pause the photos'); };
-// every photo and cut-out decoded before the first change
-// work out every photo's place ahead of time, one per idle moment, so a change of photo never waits for it
 const idle = window.requestIdleCallback || (f => setTimeout(f, 30));
-const heroWarm = h => idle(() => heroBox(h, null, innerWidth, innerHeight));
-// the first photo opens the page; the others follow once it is up
-const heroLoaded = new Set(), heroLoad = h => Promise.all([heroSrc(h), cutSrc(h)].map((u, j) => { const im = new Image(); im.src = u; return im.decode().then(() => j && readAlpha(h, im)); })).then(() => heroLoaded.add(h.id)).catch(() => {});
 const heroFirst = heroLoad(HERO[0]), pageUp = new Promise(f => document.readyState === 'complete' ? f() : addEventListener('load', f, { once: true }));
-// the others one at a time: the next photo loads while the current one is on screen
-const heroNext = i => { const h = HERO[i % HERO.length]; return (heroLoaded.has(h.id) ? Promise.resolve() : heroLoad(h)).then(() => { heroWarm(h); if (slide < 0) setSrc(slots[1 - front], h); }); };
-let front = 0; Promise.all([heroFirst, pageUp]).then(() => idle(() => heroNext(1)));
+// the others one at a time: the next photo loads, and is drawn out of sight, while the current one is on screen
+const heroNext = i => { const h = HERO[i % HERO.length]; return heroLoad(h).then(() => idle(() => { if (slide < 0 && h === HERO[(heroAt + 1) % HERO.length]) heroDraw(slots[1 - front], h); })); };
+Promise.all([heroFirst, pageUp]).then(() => idle(() => heroNext(1)));
 
 /* ---------- still version: reduced motion, or no WebGL2 ---------- */
 let lenis = null, gl = null;
@@ -164,8 +132,8 @@ function still() {
   { const el = $('.ribbon'), g = document.createElement('div'); el.classList.add('rb-still'); g.className = 'rb-grid'; for (const id of RIBBON.slice(0, 9)) { const i = new Image(); i.src = `photos/card/${id}.webp`; i.alt = ''; i.loading = 'lazy'; g.append(i); } $('.rb-stage').prepend(g); }
   // one still photo with its player in front of the heading
   const sl = slots[0]; slots[1].back.remove(); slots[1].front.remove();
-  const place = () => { fitType(); const b = heroBox(sl.h, sl.img, innerWidth, innerHeight - barH()), t = `translate(${b.x}px,${b.y}px) scale(${b.k})`; sl.img.style.transform = sl.cut.style.transform = t; };
-  Promise.all([sl.img.decode(), sl.cut.decode(), document.fonts.ready, heroFirst]).then(() => { place(); $('.hero').classList.add('up'); }).catch(() => {}); addEventListener('resize', place);
+  const place = () => { fitType(); heroDraw(sl); };
+  Promise.all([document.fonts.ready, heroFirst]).then(() => { place(); $('.hero').classList.add(slots[0].key ? 'up' : 'plain'); clearTimeout(window.heroWait); }); addEventListener('resize', place);
   const grid = (photos, sport) => { const g = document.createElement('div'); g.className = 'grid';
     for (const ph of photos) { const b = document.createElement('button'), i = new Image(); b.type = 'button'; i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: ph.sport || sport }); g.append(b); }
     return g; };
@@ -183,11 +151,11 @@ const awake = new Promise(go => { const f = () => { signs.forEach(s => removeEve
 async function fetchAhead() {
   await Promise.all([pageUp, heroFirst]); if (navigator.connection?.saveData) return;
   const get = u => fetch(u, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => {});
-  await Promise.all(['vendor/three.module.min.js', 'ribbon.js', 'gpu.js', 'cards.js', 'formations.js', 'stream.js'].map(get)); const q = RIBBON.map(id => `photos/card/${id}.webp`); await Promise.all([0, 1, 2].map(async () => { while (q.length) await get(q.shift()); }));
+  await Promise.all(['vendor/three.module.min.js', ...['ribbon.js', 'gpu.js', 'cards.js', 'formations.js', 'stream.js'].map(f => f + VER)].map(get)); const q = RIBBON.map(id => `photos/card/${id}.webp`); await Promise.all([0, 1, 2].map(async () => { while (q.length) await get(q.shift()); }));
 }
 const pause = () => new Promise(f => setTimeout(f, 0));   // lets the page answer between two heavy steps
 
-if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || sessionStorage.getItem('louarte-still')) still(); else { run(); fetchAhead(); }
+if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || (() => { try { return sessionStorage.getItem('louarte-still'); } catch { return false; } })()) still(); else { run(); fetchAhead(); }
 
 async function run() {
   /* which photo each card carries in each shape */
@@ -202,7 +170,7 @@ async function run() {
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
 
-  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`)]);
+  await Promise.race([Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`)]).catch(() => {}), new Promise(f => setTimeout(f, 2500))]);   // never wait for a font for ever
   const V = { W: 1, H: 1, stack: false };   // the viewport, shared with the cards once they are awake
 
   /* ---------- the editor's interface ---------- */
@@ -281,7 +249,8 @@ async function run() {
   let brandY = 0, brandH = 1; let W, H, stops = [], maxY = 0, secs = {};
   const sections = $$('[data-scene]');
   function measure() {
-    W = root.clientWidth; H = innerHeight; Object.assign(V, { W, H, stack: isStack() }); gl?.size(W, H, isStack()); stops = []; secs = {};
+    W = root.clientWidth; H = heroH();   // the stage's height (100svh): it does not change when a phone hides its address bar, so nothing jumps
+    Object.assign(V, { W, H, stack: isStack() }); gl?.size(W, H, isStack()); stops = []; secs = {};
     fitType(); measureEditor(); { const r = $('.brand').getBoundingClientRect(); brandY = r.top; brandH = r.height; }
     for (const el of sections) {
       // data-scene="a,b" or "a*3,b*1": one stop per name, each holding its share (weight) of the section's sticky length
@@ -295,7 +264,7 @@ async function run() {
     // the light ground under Editing and About (the canvas draws on top of it)
     const gr = $('.ground'); gr.style.top = secs.editing.top + 'px'; gr.style.height = secs.about.top + secs.about.h - secs.editing.top + 'px';
     const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
-    maxY = document.documentElement.scrollHeight - H; if (heroLoaded.has(HERO[heroAt].id)) heroWarm(HERO[(heroAt + 1) % HERO.length]);
+    maxY = document.documentElement.scrollHeight - Math.min(H, innerHeight); heroDraw(slots[front]); if (slide < 0) heroDraw(slots[1 - front], HERO[(heroAt + 1) % HERO.length]);
   }
   function stateAt(y) {
     for (let k = 0; k < stops.length; k++) {
@@ -334,42 +303,37 @@ async function run() {
   const aboutIn = $('.about-in');
   let heroOff = false;
   const slideEase = q => q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // smooth start and end
-  // one slot: photo and cut-out get the same transform, so the player sits exactly on himself
-  function placeSlot(sl, W, H, sx = 0) {
-    const { x, y, k } = heroBox(sl.h, sl.img, W, H);
-    const t = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(5)})`; sl.img.style.transform = sl.cut.style.transform = t;
-    sl.back.style.transform = sl.front.style.transform = sx ? `translate3d(${sx.toFixed(1)}px,0,0)` : '';
-  }
+  const placeSlot = (sl, sx = 0) => { sl.back.style.transform = sl.front.style.transform = sx ? `translate3d(${sx.toFixed(1)}px,0,0)` : ''; };
   const show = (sl, on, z) => { sl.back.style.visibility = sl.front.style.visibility = on ? 'visible' : 'hidden'; sl.back.style.zIndex = sl.front.style.zIndex = z; };
   // test hook (screenshots): hold photo i, or a change from it at fraction q in direction dir
   let heroHold = false;
-  const heroTest = (i, q = -1, dir = 1) => {
-    heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front];
-    setSrc(cur, HERO[i]); claimInk(q >= 0 ? HERO[(i + 1) % HERO.length] : HERO[i], true); show(cur, true, 1); cur.front.style.clipPath = '';
-    if (q >= 0) { setSrc(nxt, HERO[(i + 1) % HERO.length]); show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
-    return Promise.all([cur.img, cur.cut, nxt.img, nxt.cut].map(im => im.decode().catch(() => {})));
+  const heroTest = async (i, q = -1, dir = 1) => {
+    heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front], n = HERO[(i + 1) % HERO.length];
+    await heroLoad(HERO[i]); await heroLoad(n); heroDraw(cur, HERO[i]); heroDraw(nxt, n); show(cur, true, 1); cur.front.style.clipPath = '';
+    if (q >= 0) { show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
   };
   function hero(dt, active) {
     if (heroHold) dt = 0;
-    const W = innerWidth, H = innerHeight - barH();
+    const W = heroW();
     const running = active && !paused && !box.open && !gal.open && document.visibilityState === 'visible';
     if (running || slide >= 0) heroClock += dt * 1000;
     const cur = slots[front], nxt = slots[1 - front];
-    if (slide < 0 && heroClock >= CONFIG.heroEvery && running && heroLoaded.has(HERO[(heroAt + 1) % HERO.length].id)) {
-      slide = 0; setSrc(nxt, HERO[(heroAt + 1) % HERO.length]); nxt.img.alt = nxt.h.alt; cur.img.alt = ''; claimInk(nxt.h);
+    const n = HERO[(heroAt + 1) % HERO.length];
+    if (slide < 0 && heroClock >= CONFIG.heroEvery && running && heroLoaded.has(n.id) && heroDraw(nxt, n)) {   // only when both of its layers are drawn
+      slide = 0; heroName(nxt, n.alt); heroName(cur, '');
       show(nxt, true, 2); show(cur, true, 1);
     }
     if (slide >= 0) {
       // the new photo slides in over the old one, which moves the same way a little slower: depth, and never a gap between them
       slide += dt * 1000 / CONFIG.heroSlide; const q = clamp(slide), s = slideEase(q), xin = -slideDir * W * (1 - s), xout = slideDir * W * s * .72;
-      placeSlot(nxt, W, H, xin); placeSlot(cur, W, H, xout);
+      placeSlot(nxt, xin); placeSlot(cur, xout);
       // the old player is cut where the new photo already covers his photo
       const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
       if (q >= 1) {
-        show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt, W, H); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
+        show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt); placeSlot(cur); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
         heroClock = 0; slide = -1; slideDir = -slideDir; heroNext(heroAt + 1);
       }
-    } else placeSlot(cur, W, H);
+    }
     ring.style.strokeDashoffset = (1 - clamp(heroClock / CONFIG.heroEvery)).toFixed(4);
   }
 
@@ -417,14 +381,18 @@ async function run() {
     gl.frame(st, flow, dt, L);
 
   }
-  measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);
+  let seen = ''; const look = () => { const k = [root.clientWidth, heroH(), document.body.offsetHeight].join(); if (k !== seen) { seen = k; measure(); } };
+  look(); addEventListener('resize', look); new ResizeObserver(look).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
-  window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, get gl() { return gl; }, V, secs: () => secs };
+  window.__lou = { heroTest, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, get gl() { return gl; }, V, secs: () => secs };
   requestAnimationFrame(ms => { prev = ms; tick(ms); });
-  heroFirst.then(() => { heroFit.clear(); requestAnimationFrame(() => $('.hero').classList.add('up')); });   // the photo and the colours come in behind the heading
+  heroFirst.then(() => { if (heroDraw(slots[0])) requestAnimationFrame(() => { $('.hero').classList.add('up'); clearTimeout(window.heroWait); }); else $('.hero').classList.add('plain'); });   // the photo and the colours come in behind the heading
 
   await awake;
-  const fail = e => { console.error(e); sessionStorage.setItem('louarte-still', '1'); location.reload(); };   // no 3D on this device: the still version
+  const keep = (k, v) => { try { if (v) sessionStorage.setItem(k, v); return sessionStorage.getItem(k); } catch { return '1'; } };
+  const fail = e => { console.error(e); if (keep('louarte-still') !== '1') { keep('louarte-still', '1'); location.reload(); } };   // no 3D on this device: the still version
+  // a phone short of memory can drop the 3D part: start it again once, and if it happens again stay with the still version
+  for (const c of [$('.rb-gl'), $('#gl')]) c.addEventListener('webglcontextlost', () => { c.style.visibility = 'hidden'; if (keep('louarte-lost')) return fail('3D lost twice'); keep('louarte-lost', '1'); const again = () => location.reload(); document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : again(); });
   try {
     const [{ mountRibbon }, { Cards }, gpu] = await Promise.all([import('./ribbon.js'), import('./cards.js'), import('./gpu.js')]); pace = gpu.pace; await pause();
     ribbon = await mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`) }); $('.rb-gl').classList.add('up'); await pause();
