@@ -109,6 +109,7 @@ main{position:relative;z-index:2}
 
 /* ---------- The wall ---------- */
 .wall-h{font-size:var(--wall-h,7vw);font-variation-settings:"wdth" 76;letter-spacing:-.015em;line-height:.88;text-wrap:balance}
+p{text-wrap:pretty}   /* no single word left alone on the last line */
 .wall-p{margin-top:clamp(24px,4vh,44px);max-width:34ch;font-size:clamp(18px,1.35vw,21px);line-height:1.5;color:var(--paper-soft)}
 
 /* ---------- Work: names on a black half with paint ---------- */

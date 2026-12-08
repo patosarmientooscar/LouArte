@@ -1,6 +1,6 @@
 # LouArte
 
-Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Source of truth: LouArte-redesign-prompt (December 2026).
+Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Source of truth: "LouArte: complete build prompt" (December 2026), which replaced the earlier redesign prompt.
 
 ## Who and what
 - Lourenço Duarte Fernandes, from Lisbon, Portugal, based in Connecticut.
@@ -18,8 +18,9 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Nothing else: no invented clients, numbers, awards or quotes.
 
 ## Visual constraints from the brief
-- Black page, white text, every colour a CSS variable (a white version must be one block away).
-- Display face for the logo, "Capturing greatness" and headings; one quiet sans for text. Not Inter, Roboto or Arial.
+- Black #000 and white #fff only; other colour comes from the photos and the paint. Every colour a CSS variable.
+- Anybody 800 with its width axis for the logo and headings; Instrument Sans for text, 18-20 px on desktop. Not Inter, Roboto or Arial.
+- Split sections: a solid text half against a full-bleed photo half, a hard vertical line between them (photos on top 52% on a phone).
 - Sentence case. No labels above headings, no numbered sections, no arrows in buttons, no emoji.
-- Glass navigation pill (translucent white, blur, fine light edge, soft shadow): a brief requirement, overriding house rules against glass.
+- Navigation: a solid white bar, full width, 84 px (64 on a phone), no shadow or rounding; LouArte on the left at a fixed size.
 - Sport paint colours only in the paint strokes: football #0a5bd3 + white, basketball #f2601d + deep burnt orange, volleyball #ffb81c + royal blue.
