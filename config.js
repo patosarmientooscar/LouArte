@@ -19,24 +19,29 @@ export const EDIT = { id: '37', after: 'photos/full/37.jpg', before: '' };
 
 // How we work (ribbon.js): 18 photos from photos/card, in this order: football, basketball, volleyball, football...
 // The order decides which of the three streams a photo joins, and 18 must divide the ring (SET.ring, 36 cards).
-export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '34', '56', '15', '38', '47', '12', '22', '54', '11'];
+export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '64', '56', '15', '38', '47', '12', '22', '54', '11'];
 
-// Hero: one photo at a time, its player cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
-// in front of the heading. Values measured on a 1440 x 900 screen, below the white bar:
-//   w    width the photo is shown at          cx  the player's centre in the original photo (x, px)
-//   dy   where the photo's top edge sits       dark  black laid over photo and player alike (0..1)
-//   keep the face and the ball in the original [x0, y0, x1, y1]: never cut by the edge of the screen
-// main.js scales these to every screen and keeps the photo covering it, with the gallery stamp out of view.
+// Hero: one photo at a time, its athlete cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
+// in front of the heading. Values measured on a 1440 x 816 area:
+//   w    width the photo is shown at          cx  the athlete's centre in the photo (x, px)
+//   dy   where the photo's top edge sits      keep  the face and the ball [x0, y0, x1, y1]: never cut by the edge of the screen
+//   wide: only on computers (on a phone this close-up would cover the whole heading)
+//   ink  the heading's colours on this photo, left to right: taken from what is in the photo, and light enough to read on it
+// main.js scales these to every screen and keeps the photo covering it.
 export const HERO = [
-  { id: '38', w: 1560, cx: 735, dy: -330, dark: .22, keep: [700, 360, 920, 620] },
-  { id: '57', w: 1560, cx: 740, dy: -745, dark: .35, keep: [580, 820, 900, 1090] },
-  { id: '15', w: 1900, cx: 905, dy: -100, dark: .22, keep: [830, 210, 1010, 370] },
-  { id: '05', w: 1700, cx: 690, dy: -15, dark: .22, keep: [540, 150, 930, 540] },
-  { id: '07', w: 1900, cx: 895, dy: -100, dark: .22, keep: [860, 200, 1040, 380] },
+  { id: '38', w: 1560, cx: 985, dy: -250, keep: [930, 480, 1180, 830], ink: ['#ffc61a', '#fff3bd', '#ffd23b', '#ffac12', '#ff8a1c', '#ffb21a', '#fff0b0', '#ffc61a'], alt: 'Number 10 leaps with one arm raised in front of the stands' },
+  { id: '22', w: 1440, cx: 1120, dy: 0, keep: [900, 170, 1420, 800], ink: ['#f3c14b', '#fff4d2', '#f6cb60', '#dca036', '#c98a2b', '#eebc4e', '#fff4d2', '#f3c14b'], alt: 'Black and white frame of a player tucking the ball away' },
+  { id: '60', w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], ink: ['#ffe23a', '#fffbe0', '#ffe23a', '#ffc400', '#ffa91a', '#ffd21f', '#fffbe0', '#ffe23a'], alt: 'Sprinters leave the blocks, the one in gold in front' },
+  { id: '18', w: 1440, cx: 1110, dy: -60, keep: [960, 130, 1220, 620], ink: ['#ffcf33', '#fff6cf', '#ffffff', '#8fbcff', '#4f8dff', '#a9ccff', '#ffffff', '#ffcf33'], alt: 'Number 16 screams after a point' },
+  { id: '64', w: 1560, cx: 985, dy: -330, keep: [620, 290, 1290, 620], ink: ['#f4e52a', '#fffcd9', '#e6ea3a', '#a8d63f', '#74c455', '#c9e03a', '#fffcd9', '#f4e52a'], alt: 'A receiver pulls in the ball with a defender stretching for it' },
+  { id: '65', wide: true, w: 1440, cx: 1140, dy: 0, keep: [780, 190, 1480, 1080], ink: ['#e9b949', '#fff6db', '#f0c765', '#d09a45', '#b98238', '#e3b452', '#fff6db', '#e9b949'], alt: 'A player with eye black stares at the field from the bench' },
+  { id: '67', w: 1440, cx: 1024, dy: 0, keep: [320, 400, 1000, 900], ink: ['#ffc34d', '#fff4d8', '#ffd07a', '#ff9f45', '#ffb860', '#8fe0dc', '#e9fffb', '#ffc34d'], alt: 'A player on the floor, his teammates around him' },
 ];
 
 // id = photo number, x/y = what to keep in frame when a photo is cropped to a 4:5 card (percent).
-const P = (id, alt, x = 50, y = 50) => ({ id, alt, x, y });
+// stamp: 0 for the photos he sent without the gallery stamp
+const NO_STAMP = new Set(['60', '61', '62', '63', '64', '65', '67']);
+const P = (id, alt, x = 50, y = 50) => ({ id, alt, x, y, stamp: NO_STAMP.has(id) ? 0 : CONFIG.stamp });
 export const PHOTOS = {
   football: [
     P('37', 'Quarterback number 10 points downfield while carrying the ball'), P('31', 'Player 15 in profile, the field reflected in his visor', 62),
@@ -46,7 +51,7 @@ export const PHOTOS = {
     P('22', 'Black and white frame of a player tucking the ball away'), P('44', 'Number 56 laughs behind his visor'),
     P('35', 'Quarterback winds up for a warm-up throw', 50, 40), P('30', 'The line set before the snap, referee behind'),
     P('24', 'Number 4 looks across the field', 45), P('33', 'Number 97 with eye black smeared across his face'),
-    P('41', 'Two players shake hands before kickoff'), P('27', 'A receiver pulls in a catch at the sideline', 55)],
+    P('41', 'Two players shake hands before kickoff'),  P('64', 'A receiver pulls in the ball with a defender stretching for it', 60), P('65', 'A player with eye black stares at the field from the bench', 50, 40)],
   basketball: [
     P('00', 'A player rises to the rim for a one-handed dunk'), P('05', 'Two-handed dunk, seen from below the backboard', 42),
     P('57', 'Number 0 glides toward the basket'), P('47', 'Number 20 shoots over a defender'),
@@ -55,7 +60,8 @@ export const PHOTOS = {
     P('07', 'A dunk attempt under teal rafters', 52), P('45', 'Number 14 takes a jump shot over a defender', 50, 20),
     P('52', 'Number 22 brings the ball up the floor'), P('51', 'A hard drive below the scoreboard'),
     P('03', 'Number 5 from behind, facing the flag', 35), P('53', 'Number 6 sets up a shot in front of the crowd'),
-    P('48', 'Number 14 looks for the basket under pressure'), P('06', 'A jump shot over an outstretched hand in practice')],
+    P('48', 'Number 14 looks for the basket under pressure'), P('06', 'A jump shot over an outstretched hand in practice'),
+    P('67', 'A player on the floor, his teammates around him', 20)],
   volleyball: [
     P('09', 'A hitter hangs above the net, ball overhead', 50, 10), P('18', 'Number 16 screams after a point'),
     P('20', 'Two blockers rise against a hitter under the flag'), P('15', 'A jump serve at full stretch', 55),
@@ -63,4 +69,7 @@ export const PHOTOS = {
     P('14', 'The team huddles and shouts after a point'), P('17', 'An attack at the net against a block'),
     P('12', 'A server holds the ball, seen from behind'), P('10', 'Number 14 with the scoreboard glowing behind her', 50, 60),
     P('19', 'Two players celebrate at the net', 55), P('21', 'A player walks past the flag', 55)],
+  track: [
+    P('60', 'Sprinters leave the blocks, the one in gold in front', 50), P('62', 'A high jumper arches over the bar, arms wide', 42),
+    P('63', 'A high jumper clears the bar on his back', 45), P('61', 'A runner in gold waits by the track in the last sun', 50)],
 };

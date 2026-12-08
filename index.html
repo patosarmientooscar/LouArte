@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LouArte | Sports photographer in New Haven, Connecticut</title>
-<meta name="description" content="LouArte is the sports photography of Lourenço Duarte Fernandes, a sports photographer in New Haven, Connecticut covering football, basketball and volleyball. Book him for your next game.">
+<meta name="description" content="LouArte is the sports photography of Lourenço Duarte Fernandes, a sports photographer in New Haven, Connecticut covering football, basketball, volleyball and track and field. Book him for your next game.">
 <meta name="theme-color" content="#000000">
 <link rel="canonical" href="./">
 <meta property="og:type" content="website">
@@ -17,8 +17,16 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/sofia-sans-extra-condensed.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="photos/full/38.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="photos/hero/38.webp" as="image" fetchpriority="high">
 <link rel="preload" href="photos/front/front-38.webp" as="image">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="config.js">
+<link rel="modulepreload" href="cards.js">
+<link rel="modulepreload" href="formations.js">
+<link rel="modulepreload" href="stream.js">
+<link rel="modulepreload" href="ribbon.js">
+<link rel="modulepreload" href="gpu.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="stylesheet" href="ribbon.css">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
@@ -31,28 +39,27 @@
 <body>
 <a class="skip" href="#contact">Skip to contact</a>
 
-<header class="bar">
-  <a class="brand" href="#top" aria-label="LouArte, back to the top">LouArte</a>
-  <nav class="links" aria-label="Main"><a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
-</header>
-<div class="menu" id="menu" hidden>
-  <nav aria-label="Menu"><a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-</div>
+<!-- The logo stays on every screen: white over the hero photo, black over the white page -->
+<a class="brand" href="#top" aria-label="LouArte, back to the top"><span class="b-light" aria-hidden="true">LouArte</span><span class="b-dark" aria-hidden="true">LouArte</span></a>
+<!-- The floating bar: leaves on the way down, comes back on the way up -->
+<nav class="pill" aria-label="Main"><a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
 
 <main>
   <section class="hero" id="top" data-scene="work">
     <div class="stage hero-stage">
       <div class="hero-photo hero-back">
-        <div class="slide"><img class="hero-img" src="photos/full/38.jpg" alt="" fetchpriority="high" decoding="async"></div>
-        <div class="slide"><img class="hero-img" src="photos/full/57.jpg" alt="" decoding="async"></div>
+        <div class="slide"><img class="hero-img" src="photos/hero/38.webp" alt="" fetchpriority="high" decoding="async"></div>
+        <div class="slide"><img class="hero-img" alt="" decoding="async"></div>
       </div>
       <h1 class="hero-claim"><span class="vh">LouArte, sports photographer in New Haven, Connecticut. </span><span class="claim-line"><span class="w-for">Built for</span> <br class="m-br"><span class="w-the">the moment</span></span></h1>
+      <div class="claim-shadow" aria-hidden="true"></div>
+      <div class="claim-fx" aria-hidden="true"><div class="cg"><i></i></div><div class="cg"><i></i></div><div class="c-form"></div><div class="c-light"></div><div class="c-grain"></div></div>
       <div class="hero-photo hero-front" aria-hidden="true">
         <div class="slide"><img class="hero-cut" src="photos/front/front-38.webp" alt="" decoding="async"></div>
-        <div class="slide"><img class="hero-cut" src="photos/front/front-57.webp" alt="" decoding="async"></div>
+        <div class="slide"><img class="hero-cut" alt="" decoding="async"></div>
       </div>
       <div class="hero-shade" aria-hidden="true"></div>
+      <nav class="hero-nav" aria-label="Sections"><a href="#work">Work</a><a href="#editing">Editing</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
       <div class="hero-foot">
         <p class="hero-place">New Haven, Connecticut, USA</p>
         <div class="hero-act">
@@ -69,11 +76,17 @@
     <div class="rb-stage">
       <canvas class="rb-gl" aria-hidden="true"></canvas>
       <div class="rb-text rb-steps">
-        <h2>How we work</h2>
-        <p class="rb-lead" data-line>My name is Lourenço Fernandes and I run a sports media service. Every project is planned to create greatness and built for the big play.</p>
-        <div class="rb-step" data-line><h3><span>I.</span> Ideate</h3><p>We talk about the game, the players and what you need the photos for.</p></div>
-        <div class="rb-step" data-line><h3><span>II.</span> Create</h3><p>I'm there from the warm-up to the end, looking for the big play and the small details.</p></div>
-        <div class="rb-step" data-line><h3><span>III.</span> Deliver</h3><p>I pick, crop and color the strongest frames, ready for you to use.</p></div>
+        <h2>You play. <br>We make it <br>look legendary.</h2>
+        <p class="rb-lead">One game. The frames everyone shares.</p>
+        <ul class="rb-list">
+          <li><b>Ideate</b><span>We plan the shots before the game.</span></li>
+          <li><b>Create</b><span>There from warm-up to the final whistle.</span></li>
+          <li><b>Deliver</b><span>The strongest frames, edited and ready to post.</span></li>
+        </ul>
+        <div class="rb-trust">
+          <p class="rb-who">Trusted by<strong>University of New Haven</strong></p>
+          <p class="rb-turn"><span class="on">Football, basketball, volleyball, track and field.</span><span>The big play, and the detail nobody else saw.</span><span>Every frame picked, cropped and colored by hand.</span><span>Photos your players will want to post.</span></p>
+        </div>
       </div>
       <h2 class="rb-vh">We are built for big games</h2>
       <div class="rb-title"><h2>Selected work</h2>
@@ -91,9 +104,9 @@
         <span class="click"></span>
       </div>
       <ol class="steps">
-        <li><span class="num" aria-hidden="true">01</span><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
-        <li><span class="num" aria-hidden="true">02</span><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
-        <li><span class="num" aria-hidden="true">03</span><h3>Color</h3><p>An edit with its own identity. You should recognise it before you see the name.</p></li>
+        <li><span class="num" aria-hidden="true">01</span><h3><button type="button" data-step="0">Pick</button></h3><p>Hundreds of frames go in. Very few come out.</p></li>
+        <li><span class="num" aria-hidden="true">02</span><h3><button type="button" data-step="1">Crop</button></h3><p>Level it, tighten it, and let the player own the frame.</p></li>
+        <li><span class="num" aria-hidden="true">03</span><h3><button type="button" data-step="2">Color</button></h3><p>An edit with its own identity. You should recognise it before you see the name.</p></li>
       </ol>
     </div>
   </section>
@@ -153,6 +166,12 @@
 <a class="cta" href="mailto:lourencodfernandes@icloud.com">Contact</a>
 
 <canvas id="gl" aria-hidden="true"></canvas>
+
+<!-- All the photos of one sport, over the darkened page -->
+<dialog class="gal" aria-labelledby="gal-h" data-lenis-prevent>
+  <div class="gal-top"><h2 id="gal-h"></h2><div class="gal-tabs" role="group" aria-label="Sport"><button type="button" data-sport="football">Football</button><button type="button" data-sport="basketball">Basketball</button><button type="button" data-sport="volleyball">Volleyball</button><button type="button" data-sport="track">Track and field</button></div><button type="button" class="gal-close" aria-label="Close the photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="gal-cols"></div>
+</dialog>
 
 <dialog class="box" aria-label="Photo">
   <figure><img alt=""><figcaption></figcaption></figure>

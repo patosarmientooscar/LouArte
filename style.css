@@ -52,19 +52,19 @@ button{font:inherit;color:inherit}
 h1,h2,h3{font-weight:inherit}
 .display,.hero-claim,.brand,h2,.menu a,.load-mark{font-family:var(--display);font-weight:400;line-height:.9;text-transform:uppercase}
 
-/* ---------- Navigation bar: solid white, full width ---------- */
-.bar{position:fixed;z-index:30;top:0;left:0;right:0;height:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad);background:var(--paper);color:var(--paper-ink)}
-.brand{font-size:40px;letter-spacing:0;text-decoration:none;line-height:1}
-.links{display:flex;gap:6px}
-.links a{position:relative;display:block;padding:0 14px;font:500 23px/48px var(--text);text-decoration:none}
-.links a::after{content:"";position:absolute;left:14px;right:14px;bottom:10px;height:2px;background:currentColor;transform:scaleX(0);transform-origin:0 50%;transition:transform .35s var(--ease)}
-.links a:hover::after,.links a[aria-current]::after{transform:none}
-.bar :focus-visible,.menu :focus-visible{outline-color:var(--paper-ink)}
-.menu-btn{display:none;border:0;background:none;font:500 22px/44px var(--text);padding:0 4px;cursor:pointer}
-.menu{position:fixed;z-index:29;inset:0;padding:calc(var(--bar) + 24px) var(--pad) var(--pad);background:var(--paper);color:var(--paper-ink);opacity:0;transition:opacity .3s var(--ease)}
-.menu.open{opacity:1}
-.menu nav{display:flex;flex-direction:column;gap:4px}
-.menu a{font-size:min(19vw,96px);text-decoration:none}
+/* ---------- Navigation: the logo always there, links on the hero photo, a glass bar that comes back on the way up ---------- */
+.brand{position:fixed;z-index:32;left:var(--pad);top:22px;font-size:40px;line-height:1;text-decoration:none}
+.brand span{display:block}.b-light{color:#fff}.b-dark{position:absolute;inset:0;color:#000;clip-path:inset(100% 0 0 0)}
+.hero-nav{position:absolute;z-index:2;top:18px;right:calc(var(--pad) - 14px);display:flex;gap:4px}
+/* gold fills the word from the left as the mouse arrives */
+.hero-nav a{display:block;padding:0 14px;font:600 24px/48px var(--text);text-decoration:none;color:transparent;background:linear-gradient(100deg,#fff1b8 0%,#ffcb2e 24%,#e79a0a 46%,#fff 54%) 100% 0/230% 100%;-webkit-background-clip:text;background-clip:text;transition:background-position .55s var(--ease)}
+.hero-nav a:hover,.hero-nav a:focus-visible{background-position:0 0}
+.pill{position:fixed;z-index:31;top:16px;left:50%;display:flex;gap:2px;padding:5px;border-radius:999px;color:#111;background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 0 0 .5px rgba(0,0,0,.1),0 10px 34px rgba(0,0,0,.14);
+  transform:translate(-50%,calc(-100% - 28px)) scale(.94);visibility:hidden;transition:transform .55s var(--ease),visibility 0s .55s}
+.pill.on,.pill:focus-within{transform:translate(-50%,0);visibility:visible;transition-delay:0s}
+.pill a{padding:0 18px;border-radius:999px;font:550 21px/42px var(--text);text-decoration:none;transition:background-color .3s,color .3s}
+.pill a:hover{background:#ffcb2e}.pill a[aria-current]{background:#111;color:#fff}
+.pill :focus-visible{outline-color:#111}
 
 /* ---------- Sections: tall wrappers with a sticky stage ---------- */
 main{position:relative;z-index:2}
@@ -84,16 +84,27 @@ main{position:relative;z-index:2}
 .panel-light :focus-visible{outline-color:var(--paper-ink)}
 
 /* ---------- Hero: photo, heading, the player cut out in front of it ---------- */
-.hero-photo{position:absolute;inset:var(--bar) 0 0;overflow:hidden;isolation:isolate}   /* the slides stack inside their own layer */
+.hero-photo{position:absolute;inset:0;overflow:hidden;isolation:isolate}   /* the slides stack inside their own layer */
 .hero-back{background:var(--ground)}
 .hero-front{pointer-events:none}
 .slide{position:absolute;inset:0;overflow:hidden;will-change:transform}   /* each slide shows one screen of its photo */
 .hero-img,.hero-cut{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;will-change:transform;user-select:none}
 .hero-photo .slide+.slide{visibility:hidden}
 /* the heading sits in the exact middle of the area below the bar (main.js sets its size and centres its capitals) */
-.hero-claim{position:absolute;left:0;right:0;top:calc(var(--bar) + (100% - var(--bar)) / 2);text-align:center;font-size:10vw;line-height:.9;letter-spacing:.004em;white-space:nowrap;pointer-events:none}
+.hero-claim{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:10vw;line-height:.9;letter-spacing:.004em;white-space:nowrap;pointer-events:none}
 .claim-line{display:block}
+.hero-claim.stencil{color:transparent}
+.claim-shadow,.claim-fx{position:absolute;pointer-events:none;background-size:100% 100%}
+.claim-fx{overflow:hidden;-webkit-mask-size:100% 100%;mask-size:100% 100%;isolation:isolate}
+.cg{position:absolute;inset:0;overflow:hidden}
+.cg i{position:absolute;inset:0 auto 0 0;width:185%;animation:ink 13s ease-in-out infinite alternate;will-change:transform}
+@keyframes ink{to{transform:translate3d(-45.9%,0,0)}}
+.c-form{position:absolute;z-index:2;inset:0;background:linear-gradient(to bottom,rgba(255,255,255,.45),rgba(255,255,255,0) 44%,rgba(0,0,0,0) 56%,rgba(0,0,0,.32))}   /* light from above */
+.c-light{position:absolute;z-index:2;top:-20%;bottom:-20%;left:0;width:26%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.2) 30%,rgba(255,255,255,.92) 52%,rgba(255,255,255,.25) 62%,rgba(255,255,255,0));animation:light 5.1s cubic-bezier(.5,0,.3,1) infinite;will-change:transform}
+@keyframes light{0%,22%{transform:translate3d(-130%,0,0) skewX(-18deg)}74%,100%{transform:translate3d(420%,0,0) skewX(-18deg)}}
+.c-grain{position:absolute;z-index:3;inset:0}
 .m-br{display:none}
+.hero-stage::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:150px;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0))}
 .hero-shade{position:absolute;left:0;right:0;bottom:0;height:24%;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,.3) 50%,rgba(0,0,0,0))}
 .hero-foot{position:absolute;left:var(--pad);right:var(--pad);bottom:clamp(18px,3.4vh,34px);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .hero-place{font-size:23px;font-weight:500}
@@ -118,7 +129,7 @@ p{text-wrap:pretty}   /* no single word left alone on the last line */
 /* ---------- How we work: the ribbon section (ribbon.js + ribbon.css, kept as delivered). Its own canvas and light ground
    sit above the site's canvas. Here only what makes the site's type rules leave it alone, and its title below the bar. */
 .ribbon{font-size:16px;line-height:normal}
-.ribbon h2,.ribbon h3{font-family:inherit;text-transform:none}
+.ribbon .rb-title h2{font-family:inherit;text-transform:none}
 .ribbon p{text-wrap:wrap}
 .ribbon .rb-title{top:calc(var(--bar) + clamp(26px,6.2vh,70px))}
 @media(max-width:760px){.ribbon .rb-title{top:calc(var(--bar) + 12px)}}
@@ -167,8 +178,10 @@ p{text-wrap:pretty}   /* no single word left alone on the last line */
 .click{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;box-shadow:0 0 0 2px #111;opacity:0}
 /* the list: the step the program is on is dark, the others wait */
 .steps{position:absolute;left:calc(clamp(var(--pad),7vw,120px) + min(54vw,900px) + clamp(36px,5vw,88px));right:var(--pad);top:calc(var(--bar) + (100% - var(--bar))/2);transform:translateY(-50%);list-style:none;padding:0;display:grid;gap:clamp(26px,5vh,46px)}
-.steps li{max-width:330px;color:var(--light-ink);opacity:.36;transition:opacity .5s var(--ease)}
-.steps li.on{opacity:1}
+.steps button{border:0;padding:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.ed-stage :focus-visible{outline-color:#111}
+.steps li{cursor:pointer;max-width:330px;color:var(--light-ink);opacity:.36;transition:opacity .5s var(--ease)}
+.steps li:hover{opacity:.7}.steps li.on{opacity:1}
 .num{display:inline-block;padding:3px 11px 4px;border:1px solid currentColor;border-radius:99px;font-size:16px;font-weight:500;line-height:1}
 .steps h3{margin-top:10px;font-family:var(--text);font-weight:600;font-size:clamp(34px,3.1vw,48px);line-height:1;text-transform:none}
 .steps p{margin-top:6px;font-size:21px;line-height:1.28}
@@ -199,9 +212,29 @@ body{padding-bottom:var(--foot-h)}                            /* the empty stret
 
 /* ---------- Contact, always on the right edge ---------- */
 .cta{position:fixed;z-index:20;right:0;top:26%;   /* clear of the hero heading and of the footer's name */
-  transform:translateY(-50%);writing-mode:vertical-rl;padding:24px 11px;background:#000;color:#fff;font:600 22px/1 var(--text);letter-spacing:.01em;text-decoration:none;transition:padding .35s var(--ease),background-color .3s,color .3s}
+  transform:translateY(-50%);writing-mode:vertical-rl;padding:24px 11px;background:#000;color:#fff;font:600 22px/1 var(--text);letter-spacing:.01em;text-decoration:none;transition:padding .35s var(--ease),background-color .3s,color .3s,opacity .3s}
 .cta:hover{padding-right:20px}
 .cta.light{background:#fff;color:#000}
+
+/* ---------- All the photos of a sport, over the darkened page ---------- */
+.gal{overflow-x:clip;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:none;color:#fff;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:rgba(255,255,255,.35) transparent}
+.gal::backdrop{background:rgba(6,7,10,.8);animation:dim .45s var(--ease)}
+.gal.out,.gal.out::backdrop{opacity:0;transition:opacity .25s}
+@keyframes dim{from{opacity:0}}
+.gal-top{position:sticky;z-index:2;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(100% - 2*var(--pad),1180px);margin:0 auto;padding:22px 0 20px}
+.brand{transition:opacity .3s}html:has(.gal[open]:not(.out)) :is(.brand,.cta){opacity:0}
+.gal-top::before{content:"";position:absolute;z-index:-1;inset:0 -50vw -26px;pointer-events:none;background:linear-gradient(rgba(12,13,16,.94) 40%,rgba(12,13,16,.7) 70%,rgba(12,13,16,0))}
+.gal-top h2{font-size:46px;line-height:1}
+.gal-tabs{display:flex;gap:2px;padding:5px;border-radius:999px;background:rgba(40,41,46,.82)}
+.gal-tabs button{border:0;padding:0 16px;border-radius:999px;background:none;color:#fff;font:500 20px/40px var(--text);white-space:nowrap;cursor:pointer;transition:background-color .3s,color .3s}
+.gal-tabs button:hover{color:#ffcb2e}.gal-tabs [aria-pressed=true]{background:#fff;color:#111}.gal-tabs [aria-pressed=true]:hover{color:#111}
+.gal-close{justify-self:end;display:grid;place-items:center;width:50px;height:50px;border:0;border-radius:50%;background:rgba(40,41,46,.82);color:#fff;cursor:pointer;transition:background-color .3s,color .3s}
+.gal-close:hover{background:#ffcb2e;color:#111}.gal-close svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.gal-cols{display:flex;align-items:flex-start;gap:18px;width:min(100% - 2*var(--pad),1180px);margin:0 auto;padding:6px 0 90px}
+.gal-col{flex:1;min-width:0;display:grid;gap:18px}
+.gal-ph{display:block;border:0;padding:0;background:#1b1c20;border-radius:12px;overflow:hidden;cursor:zoom-in;animation:pop .7s var(--ease) both;animation-delay:calc(var(--i)*38ms)}
+.gal-ph img{width:100%;height:auto;transition:transform .7s var(--ease)}.gal-ph:hover img{transform:scale(1.035)}
+@keyframes pop{from{opacity:0;transform:translate3d(0,70px,0) scale(.9)}}
 
 /* ---------- Canvas, viewer, loader ---------- */
 #gl{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
@@ -219,16 +252,17 @@ body.hit{cursor:pointer}
 .load-mark{position:relative;font-size:clamp(64px,15vw,260px);line-height:1}
 .load-mark span{display:block}
 .load-mark span:first-child{color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.5)}
-.load-mark span+span{position:absolute;inset:0;color:var(--ink);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.load-mark span+span{position:absolute;inset:0;color:var(--ink);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);transition:clip-path .6s var(--ease)}
 .load.done{opacity:0;pointer-events:none}
 
 /* ---------- Phone: the halves stack, photos in the top 52% ---------- */
 @media (max-width:820px){
   :root{--bar:64px}
   body{font-size:20px}
-  .brand{font-size:32px}
-  .links{display:none}
-  .menu-btn{display:block}
+  .brand{font-size:31px;top:17px}
+  .hero-nav{top:10px;right:calc(var(--pad) - 8px);gap:0}.hero-nav a{padding:0 8px;font-size:20px;line-height:44px}
+  .pill{left:auto;right:12px;top:12px;transform:translate(0,calc(-100% - 28px)) scale(.94);transform-origin:100% 0}.pill.on,.pill:focus-within{transform:none}.pill a{padding:0 11px;font-size:18px;line-height:38px}
+  .gal-top{grid-template-columns:1fr auto;gap:10px;padding:14px 0}.gal-top h2{font-size:34px}.gal-tabs{grid-row:2;grid-column:1/-1;justify-self:stretch;justify-content:space-between}.gal-tabs button{padding:0 9px;font-size:17px;line-height:36px}.gal-close{width:44px;height:44px}.gal-cols,.gal-col{gap:10px}
   .hero-claim{line-height:.88}
   .m-br{display:inline}
   .hero-shade{height:30%}
@@ -260,7 +294,7 @@ body.hit{cursor:pointer}
 .still .panel,.still .panel-in{position:static;width:auto;inset:auto;transform:none}
 .still .panel-in{padding:clamp(48px,10vh,120px) var(--pad)}
 .still-work{background:var(--light);color:var(--light-ink);padding:24px var(--pad) clamp(48px,10vh,120px)}.still-work h3{margin-top:36px;font:600 34px/1 var(--text)}
-.still .editing,.still .about{background:var(--light)}.still .ground{display:none}
+.still .editing,.still .about{background:var(--light)}.still .ground,.still .pill{display:none}
 .still .steps{position:static;width:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;transform:none;padding:0 var(--pad) clamp(48px,10vh,120px)}
 .still .steps li{opacity:1}
 .still .editor,.still .ed-over,.still #gl,.still .load,.still .hero-pause{display:none}

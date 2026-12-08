@@ -18,13 +18,13 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Nothing else: no invented clients, numbers, awards or quotes.
 
 ## Visual constraints from the brief
-- Black #000 and white #fff only; other colour comes from the photos. Every colour a CSS variable.
+- Black #000 and white #fff; other colour comes from the photos, the hero heading takes its gradient from each photo, and gold #ffcb2e marks hover. Every colour a CSS variable.
 - Anton (one weight, capitals, never fake bold) for the logo and headings; Sofia Sans Extra Condensed for lighter titles (600) and all text (400-500), 22-24 px on desktop, 20 on a phone. Not Inter, Roboto or Arial.
-- Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; at most about two letters hidden.
-- "How we work" is the ribbon sequence (ring, ribbon, wall with the presentation and Ideate / Create / Deliver, carousel with "We are built for big games", river, three streams, three cards under "Selected work"). It replaces the floor, the deck and the earlier How we work. The signature section is gone.
+- Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; its colours change with each photo.
+- After the hero: "You play. We make it look legendary.", "One game. The frames everyone shares.", Ideate / Create / Deliver in one line each, and "Trusted by University of New Haven" (Oscar confirmed the university approved the name and the logo) with one changing line. Photos are laid down beside it with no visible division. Then the carousel with "We are built for big games", a short river and three cards under "Selected work".
 - No black sports section: Editing follows Selected work directly. Editing is white, small and thin: the program on the left, a plain list 01 Pick, 02 Crop, 03 Color on the right, the current step dark and the others grey (numbers belong only here: it is a real sequence).
 - About is white and small: text on the left, a framed portrait on the right; the silhouette made of photos turns straight into his picture.
 - Sentence case in text; headings set in capitals by the font styling. No labels above headings, no other numbered sections, no arrows in buttons, no emoji.
-- Navigation: a solid white bar, full width, 84 px (64 on a phone), no shadow or rounding; LouArte on the left at a fixed size.
+- Navigation: no bar over the hero. The logo is always on screen and changes between white and black; hero links fill with gold on hover; a translucent white pill appears only when scrolling up.
 - Footer: almost black (#161617), LOUARTE in lighter grey edge to edge, under it Lourenço Fernandes and his email on the left, Instagram, TikTok and email icons on the right. Nothing else. It is always there; the white page lifts off it. No form, no paint.
 - A black rectangle saying Contact stays on the right edge of the screen and opens an email.

@@ -1,17 +1,18 @@
-import { CONFIG, PHOTOS, HERO, EDIT, RIBBON } from './config.js';
+import { CONFIG, PHOTOS, HERO as HEROES, EDIT, RIBBON } from './config.js';
 import { Cards } from './cards.js';
 import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT } from './formations.js';
 import { mountRibbon, workCards } from './ribbon.js';
+import { pace } from './gpu.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const root = document.documentElement;
+const root = document.documentElement, HERO = HEROES.filter(h => !(h.wide && innerWidth <= 820));
 const all = Object.entries(PHOTOS).flatMap(([sport, l]) => l.map(p => ({ ...p, sport })));
 const byId = Object.fromEntries(all.map(p => [p.id, p]));
 const small = Math.min(innerWidth, innerHeight) < 600;
 const full = p => CONFIG.hd ? `photos/full/${p.id}.jpg` : `photos/${p.id}.webp`;
 const cardUrl = p => CONFIG.hd ? `photos/card/${p.id}.webp` : `photos/${p.id}.webp`;
 const lerp = (a, b, k) => a + (b - a) * k;
-const barH = () => innerWidth <= 820 ? 64 : 84;
+const barH = () => 0;   // the hero photo fills the whole screen
 const isStack = () => innerWidth <= 820;
 // the two families, read from style.css (--display, --text) so the heading font changes in one place
 const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(), TEXT = () => getComputedStyle(root).getPropertyValue('--text').trim();
@@ -20,24 +21,33 @@ const DISPLAY = () => getComputedStyle(root).getPropertyValue('--display').trim(
 /* ---------- photo viewer ---------- */
 const box = $('.box'), bi = $('img', box); let list = [], at = 0;
 const show = i => { at = (i + list.length) % list.length; bi.src = full(list[at]); bi.alt = list[at].alt; $('figcaption', box).textContent = list[at].alt; };
-bi.addEventListener('load', () => { if (CONFIG.hd) bi.style.clipPath = `inset(0 0 ${CONFIG.stamp / bi.naturalHeight * 100}% 0 round 6px)`; });
+bi.addEventListener('load', () => { if (CONFIG.hd) bi.style.clipPath = `inset(0 0 ${list[at].stamp / bi.naturalHeight * 100}% 0 round 6px)`; });
 function open(photo, from) {
   list = PHOTOS[photo.sport]; show(list.findIndex(p => p.id === photo.id)); box.showModal(); lenis?.stop();
   if (from) bi.decode().catch(() => {}).then(() => { const r = bi.getBoundingClientRect(); bi.animate([{ transform: `translate(${from.x + from.w / 2 - r.x - r.width / 2}px,${from.y + from.h / 2 - r.y - r.height / 2}px) scale(${from.w / r.width})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
 }
-box.addEventListener('close', () => lenis?.start());
+box.addEventListener('close', () => { if (!gal.open) lenis?.start(); });
 box.addEventListener('click', e => { if (e.target.matches('.box-prev')) show(at - 1); else if (e.target.matches('.box-next')) show(at + 1); else if (e.target !== bi) box.close(); });
 box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
 
-/* ---------- menu (phone): a full white panel ---------- */
-const mb = $('.menu-btn'), panel = $('#menu');
-function menu(v) {
-  mb.setAttribute('aria-expanded', v); mb.textContent = v ? 'Close' : 'Menu';
-  if (v) { panel.hidden = false; requestAnimationFrame(() => panel.classList.add('open')); $('a', panel).focus({ preventScroll: true }); }
-  else { panel.classList.remove('open'); setTimeout(() => { if (mb.getAttribute('aria-expanded') === 'false') panel.hidden = true; }, 320); }
+/* ---------- all the photos of a sport: three columns over the darkened page ---------- */
+const gal = $('.gal'), galCols = $('.gal-cols'), galTabs = $$('.gal-tabs button'); let galSport = '';
+const NAMES = { football: 'Football', basketball: 'Basketball', volleyball: 'Volleyball', track: 'Track and field' };
+function gallery(sport) {
+  if (sport === galSport && gal.open) return; galSport = sport; $('#gal-h').textContent = NAMES[sport]; galTabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.sport === sport));
+  // dealt left to right, so the best photos are in the first row; each column then runs on its own
+  const n = innerWidth < 700 ? 2 : 3, cols = Array.from({ length: n }, () => { const c = document.createElement('div'); c.className = 'gal-col'; return c; });
+  PHOTOS[sport].forEach((ph, i) => { const b = document.createElement('button'), im = new Image(); b.type = 'button'; b.className = 'gal-ph'; b.style.setProperty('--i', Math.min(i, 11)); im.src = cardUrl(ph); im.alt = ph.alt; im.width = 640; im.height = 800; im.decoding = 'async'; if (i > 8) im.loading = 'lazy'; b.append(im);
+    b.onclick = () => { const r = im.getBoundingClientRect(); open({ ...ph, sport }, { x: r.x, y: r.y, w: r.width, h: r.height }); }; cols[i % n].append(b); });
+  galCols.replaceChildren(...cols); gal.scrollTop = 0; if (!gal.open) { gal.classList.remove('out'); gal.showModal(); lenis?.stop(); }
 }
-mb.onclick = () => menu(mb.getAttribute('aria-expanded') !== 'true');
-addEventListener('keydown', e => { if (e.key === 'Escape' && mb.getAttribute('aria-expanded') === 'true') { menu(false); mb.focus(); } });
+const galClose = () => { if (!gal.open || gal.classList.contains('out')) return; gal.classList.add('out'); setTimeout(() => { gal.classList.remove('out'); gal.close(); }, 260); };
+gal.addEventListener('cancel', e => { e.preventDefault(); galClose(); }); gal.addEventListener('close', () => { galCols.replaceChildren(); galSport = ''; lenis?.start(); });
+gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs button'); if (t) gallery(t.dataset.sport); else if (!e.target.closest('.gal-ph')) galClose(); });
+
+/* ---------- the changing line beside "Trusted by" ---------- */
+{ const L = $$('.rb-turn span'); let i = 0, stop = false; const box = $('.rb-turn'); box.onmouseenter = () => { stop = true; }; box.onmouseleave = () => { stop = false; };
+  setInterval(() => { if (stop || document.hidden) return; const r = box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; L.forEach(x => x.classList.remove('off')); L[i].classList.replace('on', 'off'); i = (i + 1) % L.length; L[i].classList.remove('off'); L[i].classList.add('on'); }, 3400); }
 
 /* ---------- type that fills its space ---------- */
 const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scrollWidth, el.offsetHeight]; };
@@ -45,6 +55,7 @@ function fitType() {
   const W = root.clientWidth, H = innerHeight, pad = parseFloat(getComputedStyle($('.hero-foot')).left), st = isStack();
   // "Built for the moment": one line between the margins; on a phone two lines, the longer one as wide as the screen allows
   const cl = $('.hero-claim'), wf = $('.w-for'), wt = $('.w-the'); cl.style.transform = 'none'; cl.style.fontSize = '100px';
+  const y0 = cl.parentElement.getBoundingClientRect().top;   // the hero may be scrolled away when the window changes size
   const rg = document.createRange(); rg.selectNodeContents($('.claim-line'));
   const cw = st ? Math.max(wf.getBoundingClientRect().width, wt.getBoundingClientRect().width) : rg.getBoundingClientRect().width;
   const fs = Math.min(100 * (W - 2 * pad) / cw, st ? 220 : 320); cl.style.fontSize = fs + 'px';
@@ -59,21 +70,39 @@ function fitType() {
   // every capital's box (area px), so the layout can count how much of the heading a player hides
   const capH = mt.actualBoundingBoxAscent, fa = mt.fontBoundingBoxAscent, bh = barH(), cr = document.createRange(); HG.letters = [];
   for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
-    const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top + fa - capH - bh, r.right, r.top + fa - bh]); } }
-  HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear();
+    const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top - y0 + fa - capH - bh, r.right, r.top - y0 + fa - bh, tn.data[i].toUpperCase()]); } }
+  HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear(); claimMask(fs);
 }
+
+/* ---------- the heading's finish: colours of the photo, a light that crosses it, print grain ---------- */
+// The letters are a stencil (drawn once per size). Behind it everything moves by transform and opacity only, so it costs nothing
+const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $$('.cg'); let cgOn = 0;
+function claimMask(fs) {
+  const L = HG.letters; if (!L.length) return; const d = Math.min(devicePixelRatio || 1, 2), x0 = Math.min(...L.map(l => l[0])) - 40, x1 = Math.max(...L.map(l => l[2])) + 40, y0 = Math.min(...L.map(l => l[1])) - 40, y1 = Math.max(...L.map(l => l[3])) + 40, w = x1 - x0, h = y1 - y0;
+  const c = document.createElement('canvas'); c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'); x.scale(d, d); x.font = `400 ${fs}px ${DISPLAY()}`; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
+  const letters = () => { for (const l of L) x.fillText(l[4], l[0] - x0, l[3] - y0); };
+  letters(); const mask = `url(${c.toDataURL()})`; fx.style.maskImage = fx.style.webkitMaskImage = mask;
+  x.clearRect(0, 0, w, h); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 6 * d; letters(); fxShadow.style.backgroundImage = `url(${c.toDataURL()})`;
+  for (const el of [fx, fxShadow]) { el.style.left = x0 + 'px'; el.style.top = y0 + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; }
+  $('.hero-claim').classList.add('stencil');
+}
+{ const c = document.createElement('canvas'); c.width = c.height = 220; const x = c.getContext('2d'), im = x.createImageData(220, 220); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random(), k = v > .5 ? 255 : 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = Math.pow(Math.random(), 2.2) * (k ? 46 : 74); } x.putImageData(im, 0, 0); $('.c-grain').style.backgroundImage = `url(${c.toDataURL()})`; }
+const inkOf = h => `linear-gradient(104deg,${h.ink.join(',')})`;
+function claimInk(h, now) { cgOn = 1 - cgOn; cg[cgOn].firstChild.style.backgroundImage = inkOf(h); cg[cgOn].style.zIndex = 1; cg[1 - cgOn].style.zIndex = 0; if (now) { cg[cgOn].style.clipPath = ''; return; }
+  // the new colours cross the letters with the photo that brings them
+  const from = slideDir > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'; cg[cgOn].animate([{ clipPath: from }, { clipPath: 'inset(0 0 0 0)' }], { duration: CONFIG.heroSlide, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); $('.c-light').getAnimations().forEach(a => { a.currentTime = 0; }); }
 
 /* ---------- hero: photo, heading, the player in front ---------- */
 // Two slots; each has the photo (behind the heading) and its cut-out (in front of it), always with the same transform
-const HG = { x: 0, y: 0 };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
+const HG = { x: 0, y: 0, letters: [] };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
 const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j] }));
 const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring');
-const heroSrc = h => CONFIG.hd ? `photos/full/${h.id}.jpg` : `photos/${h.id}.webp`, cutSrc = h => `photos/front/front-${h.id}.webp`;
+const heroSrc = h => CONFIG.hd ? `photos/hero/${h.id}.webp` : `photos/${h.id}.webp`, cutSrc = h => `photos/front/front-${h.id}.webp`;
 // Where a hero photo sits on a W x H area: the values in HERO are for 1440 x 816; the player keeps his size next to the
 // heading and stands in its gap; the photo always covers the area, the stamp stays below it, face and ball stay in view
 function heroBox(h, im, W, H) {
   const id = h.id + '|' + W + 'x' + H + '|' + HG.key, memo = heroFit.get(id); if (memo) return memo;
-  const A = CUTA[h.id], nw = A ? A.nw : im.naturalWidth || 1600, ch = (A ? A.nh : im.naturalHeight || 900) - (CONFIG.hd ? CONFIG.stamp * nw / 1600 : 0), kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
+  const A = CUTA[h.id], nw = A ? A.nw : im.naturalWidth || 1600, ch = (A ? A.nh : im.naturalHeight || 900) - 0, kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
   const k0 = Math.max(kr * W / 1440, W / nw, H / ch), Py = (816 / 2 - h.dy) / kr;
   // the allowed range at scale k: the photo covers the area (stamp below it), face and ball inside it
   const [x0, y0, x1, y1] = h.keep, m = 14, foot = isStack() ? 120 : 90;
@@ -92,7 +121,7 @@ function heroBox(h, im, W, H) {
         if (u >= 0 && v >= 0 && u < A.w && v < A.h && A.d[v * A.w + u] > 128) n++; }
       s += n / 20; } return s; };
     hd = [hidden(x, y, k)];
-    if (hd[0] > HIDE) {
+    if (isStack() && hd[0] > HIDE) {   // on a computer the photos stay where config.js puts them
       let best = null;
       for (const z of [1, 1.12, 1.25, 1.4]) {
         const kz = k0 * z; if (z > 1 && ((x1 - x0) * kz > W - 2 * m || (y1 - y0) * kz > H - m - foot)) break;   // closer only while face and ball still fit
@@ -116,17 +145,19 @@ function readAlpha(h, im) {
   for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; CUTA[h.id] = { w, h: hh, s, d: a, nw: im.naturalWidth, nh: im.naturalHeight }; heroFit.clear();
 }
 const setSrc = (sl, h) => { sl.h = h; if (!sl.img.src.endsWith(heroSrc(h))) sl.img.src = heroSrc(h); if (!sl.cut.src.endsWith(cutSrc(h))) sl.cut.src = cutSrc(h);
-  sl.img.style.filter = sl.cut.style.filter = `brightness(${1 - h.dark})`;   // the same darkening on photo and player: no outline
   sl.img.decode().catch(() => {}); sl.cut.decode().catch(() => {}); };   // decoded now, off the main thread, not when it first shows
-slots.forEach((sl, j) => setSrc(sl, HERO[j]));
+setSrc(slots[0], HERO[0]);
 let heroAt = 0, heroClock = 0, slide = -1, slideDir = 1, paused = false;
-slots[0].img.alt = byId[HERO[0].id].alt;
+slots[0].img.alt = HERO[0].alt; claimInk(HERO[0], true);
 pauseBtn.onclick = () => { paused = !paused; pauseBtn.setAttribute('aria-pressed', paused); pauseBtn.setAttribute('aria-label', paused ? 'Play the photos' : 'Pause the photos'); };
 // every photo and cut-out decoded before the first change
 // work out every photo's place ahead of time, one per idle moment, so a change of photo never waits for it
 const idle = window.requestIdleCallback || (f => setTimeout(f, 30));
 function warmHero() { const W = innerWidth, H = innerHeight - barH(); HERO.forEach((h, i) => idle(() => heroBox(h, slots[0].img, W, H))); }
-const heroReady = Promise.all(HERO.flatMap(h => [heroSrc(h), cutSrc(h)].map((u, j) => { const im = new Image(); im.src = u; return im.decode().then(() => j && readAlpha(h, im)).catch(() => {}); })));
+// the first photo opens the page; the others follow once it is up
+const heroLoaded = new Set(), heroLoad = h => Promise.all([heroSrc(h), cutSrc(h)].map((u, j) => { const im = new Image(); im.src = u; return im.decode().then(() => j && readAlpha(h, im)); })).then(() => heroLoaded.add(h.id)).catch(() => {});
+const heroFirst = heroLoad(HERO[0]), heroReady = heroFirst.then(async () => { for (const h of HERO.slice(1)) await heroLoad(h); });
+heroReady.then(() => { if (heroAt === 0 && slide < 0) setSrc(slots[1], HERO[1]); });
 
 /* ---------- still version: reduced motion, or no WebGL2 ---------- */
 let lenis = null, gl = null;
@@ -140,16 +171,16 @@ function still() {
     for (const ph of photos) { const b = document.createElement('button'), i = new Image(); b.type = 'button'; i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: ph.sport || sport }); g.append(b); }
     return g; };
   const wrap = document.createElement('section'); wrap.className = 'still-work'; wrap.id = 'work';
-  for (const t of $$('.rb-tag')) { const s = t.dataset.sport, h = document.createElement('h3'); h.textContent = t.textContent; wrap.append(h, grid(PHOTOS[s], s)); } $('.ribbon').after(wrap);
+  for (const s in PHOTOS) { const h = document.createElement('h3'); h.textContent = NAMES[s]; wrap.append(h, grid(PHOTOS[s], s)); } $('.ribbon').after(wrap);
   const ed = new Image(); ed.className = 'ed-still'; ed.src = full(byId[EDIT.id]); ed.alt = byId[EDIT.id].alt + ', the finished edit'; ed.loading = 'lazy'; $('.ed-stage').prepend(ed);
   fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType); $('.load').remove();
 }
 
 // How we work: its own section, canvas and light ground, above the site's canvas. Mounted first: it sets its own height
-const ribbonEl = $('.ribbon'); mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`) }).catch(() => {});
+let ribbon = null; const ribbonEl = $('.ribbon'), ribbonUp = mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`), after: heroFirst }).then(r => { ribbon = r || null; }).catch(e => console.error(e));
 
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { try { gl = new Cards($('#gl'), { small }); } catch { gl = null; } }
-if (gl) run(); else still();
+if (gl) run(); else { still(); let t = 0; const loop = ms => { requestAnimationFrame(loop); ribbon?.frame(ribbonEl.getBoundingClientRect().top, Math.min(.05, (ms - t) / 1000)); t = ms; }; requestAnimationFrame(loop); }
 
 async function run() {
   /* which photo each card carries in each shape */
@@ -164,10 +195,9 @@ async function run() {
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
 
-  const bar = $('.load'); let got = 0; const tick0 = () => bar.style.setProperty('--p', Math.min(100, got * 100) + '%');
-  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`), document.fonts.load(`600 23px ${TEXT()}`), slots[0].img.decode().catch(() => {}),
-    gl.load(all, cardUrl, p => { got = p * .9; tick0(); }, { stamp: CONFIG.stamp, edit: EDIT })]);
-  got = 1; tick0();
+  // open as soon as the first screen is ready; the rest loads behind it, in the order it will be seen
+  const bar = $('.load'); bar.style.setProperty('--p', '55%');
+  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`), document.fonts.load(`600 23px ${TEXT()}`), heroFirst]); bar.style.setProperty('--p', '100%');
   const V = gl.V;
 
   /* ---------- the editor's interface ---------- */
@@ -178,13 +208,13 @@ async function run() {
   const slEls = $$('.sl');
   // the histogram is measured from the photo itself, before and after
   const histo = { a: null, b: null }, hc = $('.ed-histo').getContext('2d');
-  { const im = new Image(); im.src = EDIT.after; im.decode().then(() => {
+  const readHisto = () => { const im = new Image(); im.src = EDIT.after; im.decode().then(() => {
     const c = document.createElement('canvas'), w = 160, h = Math.round(w * im.naturalHeight / im.naturalWidth); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
     const d = x.getImageData(0, 0, w, h - Math.round(CONFIG.stamp * w / 1600)).data, B = 48, A = [new Float32Array(B), new Float32Array(B), new Float32Array(B)], Bf = [new Float32Array(B), new Float32Array(B), new Float32Array(B)];
     const bef = (r, g, b) => { const l = .299 * r + .587 * g + .114 * b; const f = [r, g, b].map(v => lerp(l, v, .55)).map(v => (v - .5) * .7 + .5); return [f[0] * .95 * .9 + .035, f[1] * .99 * .9 + .035, f[2] * 1.04 * .9 + .035]; };
     for (let i = 0; i < d.length; i += 4) { const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255; [r, g, b].forEach((v, k) => A[k][Math.min(B - 1, v * B | 0)]++); bef(r, g, b).forEach((v, k) => Bf[k][Math.min(B - 1, clamp(v) * B | 0)]++); }
-    histo.a = A; histo.b = Bf;
-  }).catch(() => {}); }
+    histo.a = A; histo.b = Bf; edMemo = '';
+  }).catch(() => {}); };
   let histoKey = -1;
   function drawHisto(g) {
     if (!histo.a || Math.abs(g - histoKey) < .004) return; histoKey = g;
@@ -243,11 +273,11 @@ async function run() {
   }
 
   /* ---------- the timeline: every section is one or more stops; between stops the cards fly ---------- */
-  let W, H, stops = [], maxY = 0, secs = {};
+  let brandY = 0, brandH = 1; let W, H, stops = [], maxY = 0, secs = {};
   const sections = $$('[data-scene]');
   function measure() {
     W = root.clientWidth; H = innerHeight; gl.size(W, H, isStack()); stops = []; secs = {};
-    fitType(); measureEditor();
+    fitType(); measureEditor(); { const r = $('.brand').getBoundingClientRect(); brandY = r.top; brandH = r.height; }
     for (const el of sections) {
       // data-scene="a,b" or "a*3,b*1": one stop per name, each holding its share (weight) of the section's sticky length
       const top = el.getBoundingClientRect().top + scrollY, h = el.offsetHeight, hold = Math.max(0, h - H), sc = el.dataset.scene.split(',').map(x => x.split('*')), sum = sc.reduce((a, x) => a + (+x[1] || 1), 0);
@@ -271,22 +301,27 @@ async function run() {
   }
   // where a sticky stage is in the viewport
   const stageTop = (id, y) => { const s = secs[id]; return s.top - y > 0 ? s.top - y : Math.min(0, s.top + s.h - H - y); };
-  lenis = new Lenis({ lerp: .07, wheelMultiplier: .75, touchMultiplier: 1, syncTouch: false, autoRaf: false });
+  lenis = new Lenis({ lerp: .11, wheelMultiplier: .9, touchMultiplier: 1, syncTouch: false, autoRaf: false });
   const target = id => {
     if (!id || id === 'top') return 0; if (id === 'contact') return maxY;
     if (id === 'work') return secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
     const el = document.getElementById(id); if (!el) return null; const s = stops.find(s => s.el === el), a0 = s && (s.go ?? s.a0); return s ? a0 + (s.a1 - a0) * .02 : el.offsetTop;
   };
+  // press Pick, Crop or Color (in the list or in the program): the page travels to that moment of the edit
+  const stepAt = [.16, .61, .975], toStep = i => { const s = stops.find(x => x.name === 'editing'), y = s.a0 + (s.a1 - s.a0) * stepAt[i]; lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / H * 1.1, .9, 2), easing: ease, force: true }); };
+  const edStageEl = $('.ed-stage'), modeAt = e => modes.findIndex(m => { const r = m.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; });
+  edStageEl.addEventListener('click', e => { const li = e.target.closest('.steps li'), i = li ? steps.indexOf(li) : modeAt(e); if (i >= 0) toStep(i); });
+  edStageEl.addEventListener('pointermove', e => { edStageEl.style.cursor = e.target.closest('.steps li') || modeAt(e) >= 0 ? 'pointer' : ''; });
   const goto = (id, now) => { const y = target(id); if (y === null) return; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4), easing: ease, force: true }); };
-  document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); if (mb.getAttribute('aria-expanded') === 'true') menu(false); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
+  document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
   // the three cards open their sport
-  for (const t of $$('.rb-tag')) t.addEventListener('click', () => open({ ...PHOTOS[t.dataset.sport][0], sport: t.dataset.sport }));
+  for (const t of $$('.rb-tag')) t.addEventListener('click', () => gallery(t.dataset.sport));
 
   // the footer is under the page: reaching it with the keyboard lifts the page
   $('.foot').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) goto('contact'); });
 
   /* nav: the section you are in */
-  const navLinks = $$('.links a'), owner = { work: null, editing: 'editing', about: 'about' };
+  const navLinks = $$('.pill a'), owner = { work: null, editing: 'editing', about: 'about' };
   let navOn = null;
   const setNav = id => { if (id === navOn) return; navOn = id; for (const l of navLinks) l.hash === '#' + id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); };
 
@@ -305,18 +340,18 @@ async function run() {
   let heroHold = false;
   const heroTest = (i, q = -1, dir = 1) => {
     heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front];
-    setSrc(cur, HERO[i]); show(cur, true, 1); cur.front.style.clipPath = '';
+    setSrc(cur, HERO[i]); claimInk(q >= 0 ? HERO[(i + 1) % HERO.length] : HERO[i], true); show(cur, true, 1); cur.front.style.clipPath = '';
     if (q >= 0) { setSrc(nxt, HERO[(i + 1) % HERO.length]); show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
     return Promise.all([cur.img, cur.cut, nxt.img, nxt.cut].map(im => im.decode().catch(() => {})));
   };
   function hero(dt, active) {
     if (heroHold) dt = 0;
     const W = innerWidth, H = innerHeight - barH();
-    const running = active && !paused && !box.open && document.visibilityState === 'visible';
+    const running = active && !paused && !box.open && !gal.open && document.visibilityState === 'visible';
     if (running || slide >= 0) heroClock += dt * 1000;
     const cur = slots[front], nxt = slots[1 - front];
-    if (slide < 0 && heroClock >= CONFIG.heroEvery && running) {
-      slide = 0; setSrc(nxt, HERO[(heroAt + 1) % HERO.length]); nxt.img.alt = byId[nxt.h.id].alt; cur.img.alt = '';
+    if (slide < 0 && heroClock >= CONFIG.heroEvery && running && heroLoaded.has(HERO[(heroAt + 1) % HERO.length].id)) {
+      slide = 0; setSrc(nxt, HERO[(heroAt + 1) % HERO.length]); nxt.img.alt = nxt.h.alt; cur.img.alt = ''; claimInk(nxt.h);
       show(nxt, true, 2); show(cur, true, 1);
     }
     if (slide >= 0) {
@@ -334,9 +369,9 @@ async function run() {
   }
 
   /* ---------- one loop ---------- */
-  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, over = null, ctaLight = false; const cta = $('.cta');
+  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, over = null, glOn = null, ctaLight = false, brandCut = -1, lastY = 0, up = 0, pillOn = false; const pill = $('.pill'), bLight = $('.b-light'), bDark = $('.b-dark'); const cta = $('.cta');
   function tick(ms) {
-    requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
+    requestAnimationFrame(tick); lenis.raf(ms); const gap = ms - prev, dt = Math.min(.05, gap / 1000 || .016); prev = ms; clock += dt;
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
     // the flow clock: everything moves by time; scrolling adds at most half as much again, building up and fading gently
     boost += (clamp(Math.abs(lenis.velocity) / 30) - boost) * (1 - Math.exp(-dt * 2.2));
@@ -347,6 +382,9 @@ async function run() {
     const heroVis = y < secs.top.h;
     if (heroVis || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = heroVis ? '' : 0; heroOff = !heroVis; hero(dt, heroVis); }
     const rbTop = secs.rb.top - y, rbBottom = rbTop + secs.rb.h, rbOn = rbTop < H && rbBottom >= H;   // the ribbon comes in or fills the screen
+    // the logo: two copies, cut exactly where the white page passes under it. The bar: away on the way down, back on the way up
+    const cut = clamp((rbTop - brandY) / brandH); if (cut !== brandCut) { brandCut = cut; bDark.style.clipPath = `inset(${(cut * 100).toFixed(1)}% 0 0 0)`; bLight.style.clipPath = `inset(0 0 ${((1 - cut) * 100).toFixed(1)}% 0)`; }
+    const dy = y - lastY; lastY = y; up = dy < 0 ? Math.min(0, up) + dy : dy > 0 ? Math.max(0, up) + dy : up; const want = y < H * .9 ? false : up < -24 ? true : up > 8 ? false : pillOn; if (want !== pillOn) { pillOn = want; pill.classList.toggle('on', want); }
     const lifted = y - (secs.about.top + secs.about.h - H);   // px of footer showing
     if (lifted > H * (isStack() ? .7 : .74) !== ctaLight) { ctaLight = !ctaLight; cta.classList.toggle('light', ctaLight); }
     setNav(lifted > 40 ? 'contact' : rbOn ? (rbBottom < H * 2.2 ? 'work' : null) : owner[st.p > .5 ? st.b : st.a] || null);
@@ -365,16 +403,19 @@ async function run() {
       const lens = lensAt(L);
       st.edit = { rot: -.045 * (1 - smooth(.47, .6, L)), zoom: 1 + .13 * smooth(.5, .63, L), grade: L < .5 ? 1 : 1 - smooth(.86, .95, L), lens };
     } else if (ed.style.visibility !== 'hidden') ed.style.visibility = 'hidden';
-    if (box.open) return;
-    // one canvas draws at a time: while the ribbon comes in (the hero covers the rest) and while it fills the screen, the
-    // site's cards wait; they draw again once Editing starts to show below it
-    if (rbOn) return;
+    if (box.open || gal.open) return;
+    const rbDrawn = ribbon?.frame(rbTop, dt);
+    // the site's cards are only on screen once the ribbon starts to leave; until then their canvas is not even there
+    const on = gl.ready && rbBottom < H; if (on !== glOn) { glOn = on; $('#gl').style.visibility = on ? '' : 'hidden'; }
+    pace(gap, on || rbDrawn);
+    if (!on) return;
     gl.frame(st, flow, dt, L);
 
   }
   measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
   window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, V, secs: () => secs };
-  await heroReady;
   requestAnimationFrame(ms => { prev = ms; tick(ms); bar.classList.add('done'); setTimeout(() => bar.remove(), 700); });
+  await ribbonUp; await heroReady;
+  await gl.load(all, cardUrl, undefined, { stamp: CONFIG.stamp, edit: EDIT }); measure(); gl.ready = true; readHisto();
 }

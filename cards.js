@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { N, MAXP, LOU, louBox, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles } from './formations.js';
 import { streamArc } from './stream.js';
+import { photoArray, photo, watcher, pixelRatio, onQuality } from './gpu.js';
 
 // Rounded 4:5 card as real geometry, so edges stay clean when it turns and bends
 function cardGeometry(R = .055, C = 4, Mx = 10) {
@@ -38,6 +39,8 @@ in vec2 vUv; flat in float vLayer; in vec4 vA; in vec4 vB; in vec4 vR; in vec4 v
 // the simulated "before": flat, a little dark, cooler, lifted blacks (config.js can give a real one)
 vec3 before(vec3 c){ float l=dot(c,vec3(.299,.587,.114)); vec3 f=mix(vec3(l),c,.55); f=(f-.5)*.7+.5; f*=vec3(.95,.99,1.04); return f*.9+.035; }
 vec2 editUV(vec2 q){ return vec2(.5+(q.x-.5)*uEditMap.x, uEditMap.y+q.y*uEditMap.z); }
+// smooth edges worked out in the card itself (much lighter than multisampling the whole screen); cards are drawn from back to front
+float cover(vec2 uv,float R){ vec2 q=abs((uv-.5)*vec2(1.,1.25))-vec2(.5,.625)+R; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-R; return clamp(-d/max(length(vec2(dFdx(d),dFdy(d))),1e-6),0.,1.); }
 void main(){
   // the text half of a split section cuts the cards with a hard vertical line
   vec2 fc=vec2(gl_FragCoord.x, uRes.y-gl_FragCoord.y);
@@ -45,8 +48,8 @@ void main(){
   vec2 uv=vUv; bool back=!gl_FrontFacing; if(back) uv.x=1.-uv.x;
   vec2 lu=vR.xy+uv*vR.zw;
   // his photo arrives in one soft wave from the camera outwards; before it, only the silhouette exists
-  float wv=0.; bool him=true;
-  if(vC.x>.001){ vec2 dc=(lu-uCam)*vec2(uAsp,1.); wv=1.-smoothstep(uWave-.34,uWave,length(dc)); him=texture(uMask,lu).r>=.5; if(vC.y>.5){ if(!him && wv<.004) discard; if(fc.y>uFrame.w||fc.y<uFrame.y||fc.x<uFrame.x||fc.x>uFrame.z) discard; } }
+  float wv=0., al=mix(cover(vUv,.055),1.,vC.z); bool him=true;
+  if(vC.x>.001){ vec2 dc=(lu-uCam)*vec2(uAsp,1.); wv=1.-smoothstep(uWave-.34,uWave,length(dc)); float mk=texture(uMask,lu).r; him=mk>=.4; if(vC.y>.5){ al*=max(smoothstep(.3,.7,mk),wv); if(al<.004) discard; if(fc.y>uFrame.w||fc.y<uFrame.y||fc.x<uFrame.x||fc.x>uFrame.z) discard; } }
   vec3 c;
   if(vC.w>.5){
     // the photo being edited: full resolution, levelled and tightened inside its frame
@@ -73,9 +76,10 @@ void main(){
   else c=texture(uTex,vec3(uv.x,1.-uv.y,vLayer),vA.y-.35).rgb;
   // a mark from the pick: a white tab in the corner
   if(vB.x>.01){ vec2 mk=(uv-vec2(.86,.92))*vec2(1.,1.25); float dm=length(mk); c=mix(c,vec3(1.),smoothstep(.07,.06,dm)*vB.x); }
-  if(vC.x>.001){ vec3 l=texture(uLou,lu,-.6).rgb; c=mix(!him&&vC.y>.5?uPaper:c,l,wv*vC.x); }
+  if(vC.x>.001){ vec3 l=texture(uLou,lu,-.6).rgb; c=mix(!him&&vC.y>.5?l:c,l,wv*vC.x); }
   c=mix(c,mix(vec3(0.),uPaper,uLight),vA.w*.82);      // set aside: fades into the ground
-  o=vec4(c*vB.z,1.);
+  if(al<.004) discard;
+  o=vec4(c*vB.z*al,al);
 }`;
 // The lens: sharp in the middle, prism towards the edge, stronger the faster you move
 const LENS = `
@@ -94,6 +98,7 @@ void main(){
   c/=w; al/=float(SAMPLES); o=vec4(c,max(al,max(c.r,max(c.g,c.b))*step(.001,al)*al));
 }`;
 
+const uLensOn = u => { const k = u.uBase.value + u.uV.value; return k < .004 ? 0 : k; };
 export class Cards {
   constructor(canvas, { small }) {
     this.small = small;
@@ -107,10 +112,10 @@ export class Cards {
       uCut: { value: new THREE.Vector4(-1, -1, -1, -1) }, uRes: { value: new THREE.Vector2(1, 1) }, uEditMap: { value: new THREE.Vector4(1, 0, 1, 0) },
       uEditRot: { value: 0 }, uEditGrade: { value: 0 }, uLens: { value: new THREE.Vector3() },
       uPaper: { value: new THREE.Vector3(1, 1, 1) }, uLight: { value: 1 }, uWave: { value: 0 }, uAsp: { value: .6 }, uCam: { value: new THREE.Vector2(.2, .4) }, uFrame: { value: new THREE.Vector4() } };
-    this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: this.U });
+    this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: true, uniforms: this.U });
     const mesh = new THREE.Mesh(g, this.mat); mesh.frustumCulled = false; this.scene.add(mesh);
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: small ? 2 : 4, type: THREE.UnsignedByteType });
-    this.lens = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SAMPLES: small ? 8 : 18 }, depthTest: false, depthWrite: false,
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType });
+    this.lens = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SAMPLES: small ? 8 : 12 }, depthTest: false, depthWrite: false,
       vertexShader: 'out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: LENS,
       uniforms: { uT: { value: this.rt.texture }, uRes: { value: new THREE.Vector2() }, uV: { value: 0 }, uBase: { value: small ? .04 : .055 } } });
     this.lens.blending = THREE.NoBlending;
@@ -119,20 +124,13 @@ export class Cards {
     this.mx = 0; this.my = 0; this.vel = 0; this.hover = -1; this.V = { w: 11, W: 1, H: 1, u: .01, stack: false, line: Array.from({ length: N }, (_, i) => i) };
     this._e = new THREE.Vector3(); this._s = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._ax = new THREE.Vector3(); this._m = new THREE.Matrix4();
     this.ray = new THREE.Raycaster(); this._o = new THREE.Vector3(); this._d = new THREE.Vector3(); this.count = N;
+    this.ready = false; this.moved = watcher(); this.z = new Float32Array(MAXP); this.order = []; this.tmp = new Float32Array(MAXP * 4); onQuality(() => this.w && this.size(this.w, this.h, this.V.stack));
   }
 
   async load(photos, url, onProgress, extra) {
-    const W = this.small ? 384 : 512, H = W * 1.25, n = photos.length, data = new Uint8Array(W * H * 4 * n);
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); let done = 0;
-    await Promise.all(photos.map(async (ph, i) => {
-      const im = new Image(); im.src = url(ph); await im.decode();
-      let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;   // card copies carry no gallery stamp
-      { const k = Math.min(sw / W, sh / H), cw = W * k, ch = H * k; sx = (sw - cw) * ph.x / 100; sy = (sh - ch) * ph.y / 100; sw = cw; sh = ch; }
-      x.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); data.set(x.getImageData(0, 0, W, H).data, i * W * H * 4);
-      onProgress(++done / n);
-    }));
-    const TL = new THREE.TextureLoader();
-    const [lou, mask, edit, bef] = await Promise.all([TL.loadAsync('assets/lou.webp'), TL.loadAsync('assets/lou-mask.png'), TL.loadAsync(extra.edit.after), extra.edit.before ? TL.loadAsync(extra.edit.before) : null]);
+    const W = this.small ? 384 : 512, TL = new THREE.TextureLoader();
+    const tex = await photoArray(this.r, photos.map(url), W, W * 1.25, onProgress); this.U.uTex.value = tex;
+    const [lou, mask, edit, bef] = await Promise.all([photo('assets/lou.webp'), TL.loadAsync('assets/lou-mask.png'), photo(extra.edit.after), extra.edit.before ? photo(extra.edit.before) : null]);
     lou.anisotropy = 4; this.U.uLou.value = lou; this.U.uMask.value = mask; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
     edit.anisotropy = 8; this.U.uEdit.value = edit;
     if (bef) { this.U.uBefore.value = bef; this.U.uHasBefore.value = 1; } else this.U.uBefore.value = edit;
@@ -143,15 +141,12 @@ export class Cards {
     const mc = document.createElement('canvas'), mw = 290, mh = Math.round(mw * mask.image.height / mask.image.width); mc.width = mw; mc.height = mh;
     const mx = mc.getContext('2d', { willReadFrequently: true }); mx.drawImage(mask.image, 0, 0, mw, mh); const md = mx.getImageData(0, 0, mw, mh).data, d = new Uint8Array(mw * mh);
     for (let i = 0; i < mw * mh; i++) d[i] = md[i * 4]; this.mask = { w: mw, h: mh, d };
-    for (const t of [lou, mask, edit, bef]) if (t) this.r.initTexture(t);
-    const t = new THREE.DataArrayTexture(data, W, H, n);
-    t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
-    t.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy()); t.needsUpdate = true; this.U.uTex.value = t;
-    this.r.initTexture(t);
+    for (const t of [lou, mask, edit, bef]) if (t) { this.r.initTexture(t); await new Promise(f => setTimeout(f, 30)); }   // one at a time, so no frame waits for all of them
+    await this.r.compileAsync(this.scene, this.cam); await this.r.compileAsync(this.post, this.ortho);
   }
 
   size(w, h, stack) {
-    const dpr = this.dpr = Math.min(devicePixelRatio || 1, this.small ? 1.75 : 2, Math.sqrt(5.2e6 / (w * h)));
+    const dpr = this.dpr = pixelRatio(w, h, this.small); this.moved.reset();
     this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.rt.setSize(Math.round(w * dpr), Math.round(h * dpr)); this.lens.uniforms.uRes.value.set(w, h);
     this.U.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -209,14 +204,17 @@ export class Cards {
         const near = clamp((e.z - 3.4) / 3), edgeOn = 1 - smooth(.08, .36, face), rim = smooth(.86, 1.12, Math.max(Math.abs(pv.x), Math.abs(pv.y)));
         blur = near * 3 + edgeOn * 1.4 + rim * 1.2;
       }
-      const light = 1 - clamp((-e.z - 2) / 16) * .3;
+      this.z[i] = e.z; const light = 1 - clamp((-e.z - 2) / 16) * .3;
       AA[j] = c.layer; AA[j + 1] = i >= N ? 0 : blur; AA[j + 2] = bend * (.42 + speed * .25); AA[j + 3] = dim;
       BB[j] = mark; BB[j + 1] = shown === 'editing' && i === SEL ? (st.edit?.zoom ?? 1) : 1; BB[j + 2] = light; BB[j + 3] = 0;
       const T = V.tiles && (a === 'about' || b === 'about') ? V.tiles.list[i] : null;
       if (T) { RR[j] = T.u0; RR[j + 1] = T.v0; RR[j + 2] = T.du; RR[j + 3] = T.dv; } else { RR[j] = RR[j + 1] = 0; RR[j + 2] = RR[j + 3] = 1; }
       CC[j] = lou; CC[j + 1] = clip; CC[j + 2] = sq; CC[j + 3] = shown === 'editing' && i === SEL ? 1 : 0;
     }
-    for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { x.needsUpdate = true; x.addUpdateRange?.(0, count * 4); }
+    // back to front, so the smooth edge of a card blends with what is behind it
+    const O = this.order, Z = this.z; if (O.length !== count) { O.length = 0; for (let i = 0; i < count; i++) O.push(i); } O.sort((x, y) => Z[x] - Z[y] || x - y);
+    for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { const A4 = x.array, t4 = this.tmp; t4.set(A4.length > count * 4 ? A4.subarray(0, count * 4) : A4); for (let i = 0; i < count; i++) { const f = O[i] * 4, g = i * 4; A4[g] = t4[f]; A4[g + 1] = t4[f + 1]; A4[g + 2] = t4[f + 2]; A4[g + 3] = t4[f + 3]; } }
+    for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { x.clearUpdateRanges?.(); }
     // the edit
     const E = st.edit; if (E) { this.U.uEditRot.value = E.rot; this.U.uEditGrade.value = E.grade; this.U.uLens.value.set(E.lens[0], E.lens[1], E.lens[2]); }
     this.U.uWave.value = st.wave ?? 0; this.U.uLight.value = 1; this.U.uCam.value.set(LOU.cam[0] / LOU.w, 1 - LOU.cam[1] / LOU.h); this.U.uAsp.value = LOU.w / LOU.h;
@@ -231,7 +229,12 @@ export class Cards {
     const calmAt = x => x === 'editing' || x === 'about' || x === 'work', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
     this.lens.uniforms.uBase.value = (this.small ? .04 : .055) * (1 - calm);
     this.lens.uniforms.uV.value = Math.min(.26, Math.abs(this.vel) * .1);
-    this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);
+    // nothing moved since the last frame: the picture on screen is already right
+    const U = this.U, u = this.lens.uniforms, n4 = count * 4, F = U.uFrame.value, lens = uLensOn(u);
+    if (!this.moved([this.m0.array, this.m1.array, this.m2.array, this.a.array, this.b.array, this.c.array, [U.uWave.value, U.uEditRot.value, U.uEditGrade.value, U.uLens.value.x, U.uLens.value.y, U.uLens.value.z, F.x, F.y, lens, this.cx, this.cy]], [n4, n4, n4, n4, n4, n4])) return;
+    for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { x.needsUpdate = true; x.addUpdateRange?.(0, n4); }
+    if (lens) { this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho); }
+    else { this.r.setRenderTarget(null); this.r.clear(); this.r.render(this.scene, this.cam); }   // no lens now: straight to the screen
   }
 
   pick(nx, ny) {
