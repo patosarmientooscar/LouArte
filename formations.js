@@ -2,18 +2,16 @@
 // Units: the visible height at z = 0 is VH (about 6.3). A card is 1 wide and 1.25 tall; scale s makes it s wide.
 // t is the flow clock: it runs by time and a scroll adds at most half as much again (main.js).
 import { Vector3, Quaternion, Euler } from './vendor/three.module.min.js';
-import { Path, stream, timing, clamp, smoothstep as smooth } from './stream.js';
-export { clamp, smooth };
+import { Path, stream, timing } from './stream.js';
+import { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, ease, clamp, smooth } from './timing.js';
+export { N, MAXP, SEL, PICK, visitAt, edLayout, ABOUT, ease, clamp, smooth };
 
-export const N = 48;                 // the cards that travel the whole page
-export const MAXP = 528;             // instances, counting the small pieces Lourenço is built from
 export const VH = 2 * 10 * Math.tan(35 * Math.PI / 360);
 const TAU = Math.PI * 2;
 const e = new Euler(), q1 = new Quaternion(), q2 = new Quaternion(), v = new Vector3(), v2 = new Vector3();
 export const hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 const mod = (a, n) => ((a % n) + n) % n;
 const edge = (u, w) => smooth(0, w, u) * smooth(0, w, 1 - u);
-export const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 export const pose = () => ({ p: new Vector3(), q: new Quaternion(), s: 1, dim: 0, zoom: 1, sq: 0, bend: 0, mark: 0, lou: 0, clip: 0 });
 
 // ---------- screen <-> world ----------
@@ -34,25 +32,6 @@ function workStack(o, i, V) {
 }
 
 // ---------- editing: the contact sheet inside the program, then one frame ----------
-export const SEL = 21;   // the card that carries photo 37
-const PICKS = [[6, 'no'], [14, 'mark'], [9, 'no'], [33, 'no'], [27, 'mark'], [38, 'no'], [SEL, 'mark']];
-export const PICK = { t0: .05, t1: .29, open: [.31, .42], crop: [.44, .66], color: [.68, .95], visits: PICKS };
-export const visitAt = j => PICK.t0 + (PICK.t1 - PICK.t0) * (j + .6) / PICKS.length;
-// layout in px of the sheet, the big frame and the filmstrip, from the program's measured rectangles
-export function edLayout(V) {
-  const E = V.ed; if (!E) return null;
-  const cols = V.stack ? 8 : 10, rows = Math.ceil(N / cols), vw = E.viewer.w, vh = E.viewer.h;
-  const tw = Math.min(vw * .94 / cols, vh * .9 / rows / 1.25), gap = tw * .1, cw = tw - gap;
-  const x0 = E.viewer.x + (vw - cols * tw) / 2 + tw / 2, y0 = E.viewer.y + (vh - rows * tw * 1.25) / 2 + tw * .625;
-  const bh = vh * .9, bw = Math.min(bh * .8, vw * .9);
-  const sh = E.strip.h * .76, sw = sh * .8, sg = sw * .14;
-  return {
-    cell: k => ({ x: x0 + (k % cols) * tw, y: y0 + Math.floor(k / cols) * tw * 1.25, w: cw }),
-    big: { x: E.viewer.x + vw / 2, y: E.viewer.y + vh / 2, w: bw * .999 },
-    strip: j => ({ x: E.strip.x + 10 + sw / 2 + j * (sw + sg), y: E.strip.y + E.strip.h / 2, w: sw }),
-    stripEnd: E.strip.x + E.strip.w,
-  };
-}
 const toWorld = (o, V, r, dy) => { o.p.set(X(V, r.x), Y(V, r.y + dy), 0); o.s = r.w * V.u; };
 export function editing(o, i, L, t, V) {
   const G = edLayout(V); if (!G) return;
@@ -60,7 +39,7 @@ export function editing(o, i, L, t, V) {
   o.q.identity(); toWorld(o, V, G.cell(i), dy);
   // the cursor's verdicts: rejects go dark, a few get a mark; after the pick, everything not marked dims
   let dim = 0, mark = 0;
-  PICKS.forEach(([k, what], j) => { if (k !== i) return; const at = smooth(visitAt(j) - .004, visitAt(j) + .012, L); if (what === 'no') dim = at * .78; else mark = at; });
+  PICK.visits.forEach(([k, what], j) => { if (k !== i) return; const at = smooth(visitAt(j) - .004, visitAt(j) + .012, L); if (what === 'no') dim = at * .78; else mark = at; });
   if (!mark) dim = Math.max(dim, smooth(PICK.t1, PICK.t1 + .03, L) * .55);
   o.dim = dim; o.mark = mark * (1 - open);
   if (sel) {
@@ -138,7 +117,6 @@ export function tiles(V, mask) {
 }
 // a tile's own place, flat and facing the viewer
 function tilePlace(o, T, V, dy, scale = 1) { o.p.set(X(V, T.cx), Y(V, T.cy + dy), 0); o.q.identity(); o.s = T.w * V.u * scale; }
-export const ABOUT = { close: [.03, .17], wave: [.14, .6] };
 // i: instance (0..count-1). Cards i < N are the travelling cards; the rest are pieces.
 export function about(o, i, L, t, V) {
   const Ts = V.tiles; if (!Ts) return;

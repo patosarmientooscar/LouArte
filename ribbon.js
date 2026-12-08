@@ -1,6 +1,7 @@
 // Photos lie down as a wall beside the text -> carousel -> river -> three streams -> three cards.
 // Every card is a slot that travels through all of it; the photo it carries is its number in the photo list.
 import * as THREE from './vendor/three.module.min.js';
+import { workCards } from './timing.js';
 import { photoArray, watcher, pixelRatio, onQuality } from './gpu.js';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion, TAU = Math.PI * 2;
@@ -74,14 +75,7 @@ void main(){
   vec3 paper=mix(c.rgb,vec3(.067),m);                                                        // on the background: black
   o=vec4(mix(paper,photo,on),1.); }`;
 
-// Selected work: the three cards fill what the title leaves free. In px: width, distance between centres, centre of the middle card
-export function workCards(root) {
-  const stage = root.querySelector('.rb-stage'), title = root.querySelector('.rb-title'), W = stage.clientWidth, H = stage.clientHeight, tall = W < 761, top = title.offsetTop + title.offsetHeight + (tall ? 14 : 20), free = H - top - (tall ? 20 : 88);
-  const k = tall ? Math.min(W * .5, (free - 28) / 3.75) : Math.min(H * .46, W * .262, free / 1.25);
-  return { k, dx: tall ? 0 : k * 1.12, dy: tall ? k * 1.25 + 14 : 0, y: top + free / 2 };
-}
-
-export async function mountRibbon(root, { photos, settings = {}, after = null }) {
+export async function mountRibbon(root, { photos, settings = {} }) {
   const S = { ...SET, ...settings }, N = S.cols * S.rows, P = photos.length;
   const $ = s => root.querySelector(s), stage = $('.rb-stage'), tags = [...root.querySelectorAll('.rb-tag')], stroke = $('.rb-stroke mask path');
   const still = () => { root.classList.add('rb-still'); root.style.height = ''; const g = document.createElement('div'); g.className = 'rb-grid'; for (const p of photos.slice(0, 9)) { const i = new Image(); i.src = p; i.alt = ''; i.loading = 'lazy'; g.append(i); } stage.prepend(g); };
@@ -97,7 +91,6 @@ export async function mountRibbon(root, { photos, settings = {}, after = null })
   root.style.height = `calc(${S.total} * 100vh + 100vh)`;
 
   /* photos into one texture array */
-  await after;                                                  // the first screen loads before this one
   const W = small ? 384 : 640, tex = await photoArray(r, photos, W, W * 1.25);
 
   const cam = new THREE.PerspectiveCamera(35, 1, .1, 80), scene = new THREE.Scene(), g = cardGeometry(N);

@@ -23,19 +23,20 @@ export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '64
 
 // Hero: one photo at a time, its athlete cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
 // in front of the heading. Values measured on a 1440 x 816 area:
+//   size the photo's own pixels (photos/hero-m has the same photos at 70% for phones: the numbers here stay the same)
 //   w    width the photo is shown at          cx  the athlete's centre in the photo (x, px)
 //   dy   where the photo's top edge sits      keep  the face and the ball [x0, y0, x1, y1]: never cut by the edge of the screen
 //   wide: only on computers (on a phone this close-up would cover the whole heading)
-//   ink  the heading's colours on this photo, left to right: taken from what is in the photo, and light enough to read on it
+//   ink  [deep, bright]: the heading's colour on this photo, at the top and the foot of the letters, white through their middle.
+//        One colour per photo, each different, always one that belongs to the photo
 // main.js scales these to every screen and keeps the photo covering it.
 export const HERO = [
-  { id: '38', w: 1560, cx: 985, dy: -250, keep: [930, 480, 1180, 830], ink: ['#ffc61a', '#fff3bd', '#ffd23b', '#ffac12', '#ff8a1c', '#ffb21a', '#fff0b0', '#ffc61a'], alt: 'Number 10 leaps with one arm raised in front of the stands' },
-  { id: '22', w: 1440, cx: 1120, dy: 0, keep: [900, 170, 1420, 800], ink: ['#f3c14b', '#fff4d2', '#f6cb60', '#dca036', '#c98a2b', '#eebc4e', '#fff4d2', '#f3c14b'], alt: 'Black and white frame of a player tucking the ball away' },
-  { id: '60', w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], ink: ['#ffe23a', '#fffbe0', '#ffe23a', '#ffc400', '#ffa91a', '#ffd21f', '#fffbe0', '#ffe23a'], alt: 'Sprinters leave the blocks, the one in gold in front' },
-  { id: '18', w: 1440, cx: 690, dy: -395, keep: [370, 360, 800, 640], ink: ['#ffcf33', '#fff6cf', '#ffffff', '#8fbcff', '#4f8dff', '#a9ccff', '#ffffff', '#ffcf33'], alt: 'Number 16 screams after a point' },
-  { id: '64', w: 1560, cx: 985, dy: -330, keep: [620, 290, 1290, 620], ink: ['#f4e52a', '#fffcd9', '#e6ea3a', '#a8d63f', '#74c455', '#c9e03a', '#fffcd9', '#f4e52a'], alt: 'A receiver pulls in the ball with a defender stretching for it' },
-  { id: '65', wide: true, w: 1440, cx: 819, dy: -500, keep: [900, 1000, 1330, 1300], ink: ['#e9b949', '#fff6db', '#f0c765', '#d09a45', '#b98238', '#e3b452', '#fff6db', '#e9b949'], alt: 'A player with eye black stares at the field from the bench' },
-  { id: '67', w: 1440, cx: 1024, dy: 0, keep: [320, 400, 1000, 900], ink: ['#ffc34d', '#fff4d8', '#ffd07a', '#ff9f45', '#ffb860', '#8fe0dc', '#e9fffb', '#ffc34d'], alt: 'A player on the floor, his teammates around him' },
+  { id: '38', size: [2048, 1638], w: 1560, cx: 985, dy: -250, keep: [930, 480, 1180, 830], ink: ['#0b3fae', '#2f7bff'], alt: 'Number 10 leaps with one arm raised in front of the stands' },
+  { id: '22', size: [2048, 1582], w: 1440, cx: 1120, dy: 0, keep: [900, 170, 1420, 800], ink: ['#c07c00', '#ffbf1f'], alt: 'Black and white frame of a player tucking the ball away' },
+  { id: '60', size: [2048, 1538], w: 1440, cx: 1080, dy: -225, keep: [700, 350, 1200, 700], ink: ['#8a0d0d', '#e62d1c'], alt: 'Sprinters leave the blocks, the one in gold in front' },
+  { id: '64', size: [1762, 1410], w: 1560, cx: 985, dy: -330, keep: [620, 290, 1290, 620], ink: ['#0a4a2a', '#1f8a4f'], alt: 'A receiver pulls in the ball with a defender stretching for it' },
+  { id: '65', wide: true, size: [1638, 2048], w: 1440, cx: 819, dy: -500, keep: [900, 1000, 1330, 1300], ink: ['#6b3f14', '#c08a4a'], alt: 'A player with eye black stares at the field from the bench' },
+  { id: '67', size: [2048, 1152], w: 1440, cx: 1024, dy: 0, keep: [320, 400, 1000, 900], ink: ['#0a4f5c', '#1f9aa8'], alt: 'A player on the floor, his teammates around him' },
 ];
 
 // id = photo number, x/y = what to keep in frame when a photo is cropped to a 4:5 card (percent).

@@ -100,7 +100,7 @@ void main(){
 
 const uLensOn = u => { const k = u.uBase.value + u.uV.value; return k < .004 ? 0 : k; };
 export class Cards {
-  constructor(canvas, { small }) {
+  constructor(canvas, { small, shared = {} }) {
     this.small = small;
     const r = this.r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance', premultipliedAlpha: true });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0, 0);
@@ -121,7 +121,7 @@ export class Cards {
     this.lens.blending = THREE.NoBlending;
     this.post = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens); q.frustumCulled = false; this.post.add(q); this.ortho = new THREE.Camera();
     this.P = Array.from({ length: MAXP }, () => ({ a: pose(), b: pose(), m: new THREE.Matrix4(), hov: 0, layer: 0, s: 0, mm: 0, pos: new THREE.Vector3(), q: new THREE.Quaternion() }));
-    this.mx = 0; this.my = 0; this.vel = 0; this.hover = -1; this.V = { w: 11, W: 1, H: 1, u: .01, stack: false, line: Array.from({ length: N }, (_, i) => i) };
+    this.mx = 0; this.my = 0; this.vel = 0; this.hover = -1; this.V = Object.assign(shared, { w: 11, W: 1, H: 1, u: .01, stack: false, line: Array.from({ length: N }, (_, i) => i), ...shared });
     this._e = new THREE.Vector3(); this._s = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._ax = new THREE.Vector3(); this._m = new THREE.Matrix4();
     this.ray = new THREE.Raycaster(); this._o = new THREE.Vector3(); this._d = new THREE.Vector3(); this.count = N;
     this.ready = false; this.moved = watcher(); this.z = new Float32Array(MAXP); this.order = []; this.tmp = new Float32Array(MAXP * 4); onQuality(() => this.w && this.size(this.w, this.h, this.V.stack));

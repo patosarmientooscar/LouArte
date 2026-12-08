@@ -1,8 +1,5 @@
 import { CONFIG, PHOTOS, HERO as HEROES, EDIT, RIBBON } from './config.js';
-import { Cards } from './cards.js';
-import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT } from './formations.js';
-import { mountRibbon, workCards } from './ribbon.js';
-import { pace } from './gpu.js';
+import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards } from './timing.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, HERO = HEROES.filter(h => !(h.wide && innerWidth <= 820));
@@ -45,10 +42,6 @@ const galClose = () => { if (!gal.open || gal.classList.contains('out')) return;
 gal.addEventListener('cancel', e => { e.preventDefault(); galClose(); }); gal.addEventListener('close', () => { galCols.replaceChildren(); galSport = ''; lenis?.start(); });
 gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs button'); if (t) gallery(t.dataset.sport); else if (!e.target.closest('.gal-ph')) galClose(); });
 
-/* ---------- the changing line beside "Trusted by" ---------- */
-{ const L = $$('.rb-turn span'); let i = 0, stop = false; const box = $('.rb-turn'); box.onmouseenter = () => { stop = true; }; box.onmouseleave = () => { stop = false; };
-  setInterval(() => { if (stop || document.hidden) return; const r = box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; L.forEach(x => x.classList.remove('off')); L[i].classList.replace('on', 'off'); i = (i + 1) % L.length; L[i].classList.remove('off'); L[i].classList.add('on'); }, 3400); }
-
 /* ---------- type that fills its space ---------- */
 const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scrollWidth, el.offsetHeight]; };
 function fitType() {
@@ -75,34 +68,37 @@ function fitType() {
 }
 
 /* ---------- the heading's finish: colours of the photo, a light that crosses it, print grain ---------- */
-// The letters are a stencil (drawn once per size). Behind it everything moves by transform and opacity only, so it costs nothing
-const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $$('.cg'); let cgOn = 0;
+// The letters are a vector stencil (set once per size). Behind it everything moves by transform and opacity only, so it costs nothing
+const fx = $('.claim-fx'), fxShadow = $('.claim-shadow'), cg = $$('.cg'); let cgOn = 0, rows = [], inkNow = null;   // rows: top and height of each line of capitals, inside the stencil
+let maskKey = '';
 function claimMask(fs) {
+  if (maskKey === HG.key) return; maskKey = HG.key;
   const L = HG.letters; if (!L.length) return; const d = Math.min(devicePixelRatio || 1, 2), x0 = Math.min(...L.map(l => l[0])) - 40, x1 = Math.max(...L.map(l => l[2])) + 40, y0 = Math.min(...L.map(l => l[1])) - 40, y1 = Math.max(...L.map(l => l[3])) + 40, w = x1 - x0, h = y1 - y0;
   const c = document.createElement('canvas'); c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d'); x.scale(d, d); x.font = `400 ${fs}px ${DISPLAY()}`; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
   const letters = () => { for (const l of L) x.fillText(l[4], l[0] - x0, l[3] - y0); };
-  letters(); const mask = `url(${c.toDataURL()})`; fx.style.maskImage = fx.style.webkitMaskImage = mask;
-  x.clearRect(0, 0, w, h); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 6 * d; letters(); fxShadow.style.backgroundImage = `url(${c.toDataURL()})`;
+  rows = [...new Set(L.map(l => Math.round(l[1])))].map(t => { const l = L.find(q => Math.round(q[1]) === t); return [l[1] - y0, l[3] - l[1]]; }); if (inkNow) for (const el of cg) inkRows(el, inkNow);
+  $('#claim-cut').innerHTML = L.map(l => `<text x="${(l[0] - x0).toFixed(2)}" y="${(l[3] - y0).toFixed(2)}">${l[4]}</text>`).join(''); $('#claim-cut').style.fontSize = fs + 'px';
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 6 * d; letters(); fxShadow.replaceChildren(c);
   for (const el of [fx, fxShadow]) { el.style.left = x0 + 'px'; el.style.top = y0 + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; }
-  $('.hero-claim').classList.add('stencil');
 }
-{ const c = document.createElement('canvas'); c.width = c.height = 220; const x = c.getContext('2d'), im = x.createImageData(220, 220); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random(), k = v > .5 ? 255 : 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = Math.pow(Math.random(), 2.2) * (k ? 46 : 74); } x.putImageData(im, 0, 0); $('.c-grain').style.backgroundImage = `url(${c.toDataURL()})`; }
-const inkOf = h => `linear-gradient(104deg,${h.ink.join(',')})`;
-function claimInk(h, now) { cgOn = 1 - cgOn; cg[cgOn].firstChild.style.backgroundImage = inkOf(h); cg[cgOn].style.zIndex = 1; cg[1 - cgOn].style.zIndex = 0; if (now) { cg[cgOn].style.clipPath = ''; return; }
+// colour at the top and the foot of every line of letters, white through the middle. Nothing in it moves
+const inkOf = ([deep, hot]) => `linear-gradient(to bottom,${deep} 0%,${hot} 20%,color-mix(in srgb,${hot} 42%,#fff) 33%,#fff 45%,#fff 55%,color-mix(in srgb,${hot} 42%,#fff) 67%,${hot} 80%,${deep} 100%)`;
+const inkRows = (el, h) => { el.style.backgroundImage = rows.map(() => inkOf(h.ink)).join(','); el.style.backgroundSize = rows.map(r => `100% ${r[1].toFixed(1)}px`).join(','); el.style.backgroundPosition = rows.map(r => `0 ${r[0].toFixed(1)}px`).join(','); };
+function claimInk(h, now) { cgOn = 1 - cgOn; inkNow = h; inkRows(cg[cgOn], h); cg[cgOn].style.zIndex = 1; cg[1 - cgOn].style.zIndex = 0; if (now) { cg[cgOn].style.clipPath = ''; return; }
   // the new colours cross the letters with the photo that brings them
-  const from = slideDir > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'; cg[cgOn].animate([{ clipPath: from }, { clipPath: 'inset(0 0 0 0)' }], { duration: CONFIG.heroSlide, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); $('.c-light').getAnimations().forEach(a => { a.currentTime = 0; }); }
+  const from = slideDir > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'; cg[cgOn].animate([{ clipPath: from }, { clipPath: 'inset(0 0 0 0)' }], { duration: CONFIG.heroSlide, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); }
 
 /* ---------- hero: photo, heading, the player in front ---------- */
 // Two slots; each has the photo (behind the heading) and its cut-out (in front of it), always with the same transform
 const HG = { x: 0, y: 0, letters: [] };   // the gap between "for" and "the", and the heading's centre (px, area below the bar)
 const slots = [0, 1].map(j => ({ back: $$('.hero-back .slide')[j], front: $$('.hero-front .slide')[j], img: $$('.hero-img')[j], cut: $$('.hero-cut')[j], h: HERO[j] }));
 const heroPhoto = $('.hero-back'), heroFront = $('.hero-front'), pauseBtn = $('.hero-pause'), ring = $('.ring');
-const heroSrc = h => CONFIG.hd ? `photos/hero/${h.id}.webp` : `photos/${h.id}.webp`, cutSrc = h => `photos/front/front-${h.id}.webp`;
+const lite = innerWidth <= 820, heroSrc = h => `photos/${lite ? 'hero-m' : 'hero'}/${h.id}.webp`, cutSrc = h => lite ? `photos/hero-m/front-${h.id}.webp` : `photos/front/front-${h.id}.webp`;   // phones get smaller files
 // Where a hero photo sits on a W x H area: the values in HERO are for 1440 x 816; the player keeps his size next to the
 // heading and stands in its gap; the photo always covers the area, the stamp stays below it, face and ball stay in view
 function heroBox(h, im, W, H) {
   const id = h.id + '|' + W + 'x' + H + '|' + HG.key, memo = heroFit.get(id); if (memo) return memo;
-  const A = CUTA[h.id], nw = A ? A.nw : im.naturalWidth || 1600, ch = (A ? A.nh : im.naturalHeight || 900) - 0, kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
+  const A = CUTA[h.id], [nw, ch] = h.size, kr = h.w / nw;   // sizes from the preloaded cut-out: same pixels as the photo
   const k0 = Math.max(kr * W / 1440, W / nw, H / ch), Py = (816 / 2 - h.dy) / kr;
   // the allowed range at scale k: the photo covers the area (stamp below it), face and ball inside it
   const [x0, y0, x1, y1] = h.keep, m = 14, foot = isStack() ? 120 : 90;
@@ -117,16 +113,16 @@ function heroBox(h, im, W, H) {
   // a phone's two short lines usually need it.
   if (A && HG.letters?.length) {
     const hidden = (px, py, k) => { let s = 0; for (const [l, t, r, b] of HG.letters) { let n = 0;
-      for (let a = 0; a < 4; a++) for (let c = 0; c < 5; c++) { const u = ((l + (a + .5) / 4 * (r - l)) - px) / k * A.s | 0, v = ((t + (c + .5) / 5 * (b - t)) - py) / k * A.s | 0;
+      for (let a = 0; a < 3; a++) for (let c = 0; c < 4; c++) { const u = ((l + (a + .5) / 3 * (r - l)) - px) / k * A.s | 0, v = ((t + (c + .5) / 4 * (b - t)) - py) / k * A.s | 0;
         if (u >= 0 && v >= 0 && u < A.w && v < A.h && A.d[v * A.w + u] > 128) n++; }
-      s += n / 20; } return s; };
+      s += n / 12; } return s; };
     hd = [hidden(x, y, k)];
     if (isStack() && hd[0] > HIDE) {   // on a computer the photos stay where config.js puts them
       let best = null;
       for (const z of [1, 1.12, 1.25, 1.4]) {
         const kz = k0 * z; if (z > 1 && ((x1 - x0) * kz > W - 2 * m || (y1 - y0) * kz > H - m - foot)) break;   // closer only while face and ball still fit
         const [X0, X1, Y0, Y1] = range(kz);
-        for (let cx = X0; cx <= X1 + .1; cx += Math.max(3, (X1 - X0) / 40 || 1)) for (let cy = Y0; cy <= Y1 + .1; cy += Math.max(4, (Y1 - Y0) / 20 || 1)) {
+        for (let cx = X0; cx <= X1 + .1; cx += Math.max(5, (X1 - X0) / 24 || 1)) for (let cy = Y0; cy <= Y1 + .1; cy += Math.max(8, (Y1 - Y0) / 10 || 1)) {
           const hz = hidden(cx, cy, kz), d = Math.hypot((cx + h.cx * kz - HG.x) / W, (cy + Py * kz - HG.y) / H);
           const cost = Math.max(0, hz - HIDE + .1) * 4 + Math.max(0, .6 - hz) + d * 1.5 + (z - 1) * 3;
           if (!best || cost < best[0]) best = [cost, cx, cy, kz];
@@ -140,11 +136,11 @@ function heroBox(h, im, W, H) {
 // the cut-outs' alpha, small, for counting hidden letters
 const CUTA = {}, heroFit = new Map(), HIDE = 2.9;   // HIDE: letters' worth of capitals a player may cover (counted by boxes, so partly covered letters add up; the reference layouts measure up to 2.8)
 function readAlpha(h, im) {
-  const s = .125, w = Math.round(im.naturalWidth * s), hh = Math.round(im.naturalHeight * s), c = document.createElement('canvas'); c.width = w; c.height = hh;
+  const s = .125, w = Math.round(h.size[0] * s), hh = Math.round(h.size[1] * s), c = document.createElement('canvas'); c.width = w; c.height = hh;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, hh); const d = x.getImageData(0, 0, w, hh).data, a = new Uint8Array(w * hh);
-  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; CUTA[h.id] = { w, h: hh, s, d: a, nw: im.naturalWidth, nh: im.naturalHeight }; heroFit.clear();
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; CUTA[h.id] = { w, h: hh, s, d: a }; heroFit.clear();
 }
-const setSrc = (sl, h) => { sl.h = h; if (!sl.img.src.endsWith(heroSrc(h))) sl.img.src = heroSrc(h); if (!sl.cut.src.endsWith(cutSrc(h))) sl.cut.src = cutSrc(h);
+const setSrc = (sl, h) => { sl.h = h; for (const im of [sl.img, sl.cut]) { im.style.width = h.size[0] + 'px'; im.style.height = h.size[1] + 'px'; } if (!sl.img.src.endsWith(heroSrc(h))) sl.img.src = heroSrc(h); if (!sl.cut.src.endsWith(cutSrc(h))) sl.cut.src = cutSrc(h);
   sl.img.decode().catch(() => {}); sl.cut.decode().catch(() => {}); };   // decoded now, off the main thread, not when it first shows
 setSrc(slots[0], HERO[0]);
 let heroAt = 0, heroClock = 0, slide = -1, slideDir = 1, paused = false;
@@ -153,34 +149,45 @@ pauseBtn.onclick = () => { paused = !paused; pauseBtn.setAttribute('aria-pressed
 // every photo and cut-out decoded before the first change
 // work out every photo's place ahead of time, one per idle moment, so a change of photo never waits for it
 const idle = window.requestIdleCallback || (f => setTimeout(f, 30));
-function warmHero() { const W = innerWidth, H = innerHeight - barH(); HERO.forEach((h, i) => idle(() => heroBox(h, slots[0].img, W, H))); }
+const heroWarm = h => idle(() => heroBox(h, null, innerWidth, innerHeight));
 // the first photo opens the page; the others follow once it is up
 const heroLoaded = new Set(), heroLoad = h => Promise.all([heroSrc(h), cutSrc(h)].map((u, j) => { const im = new Image(); im.src = u; return im.decode().then(() => j && readAlpha(h, im)); })).then(() => heroLoaded.add(h.id)).catch(() => {});
-const heroFirst = heroLoad(HERO[0]), heroReady = heroFirst.then(async () => { for (const h of HERO.slice(1)) await heroLoad(h); });
-heroReady.then(() => { if (heroAt === 0 && slide < 0) setSrc(slots[1], HERO[1]); });
+const heroFirst = heroLoad(HERO[0]), pageUp = new Promise(f => document.readyState === 'complete' ? f() : addEventListener('load', f, { once: true }));
+// the others one at a time: the next photo loads while the current one is on screen
+const heroNext = i => { const h = HERO[i % HERO.length]; return (heroLoaded.has(h.id) ? Promise.resolve() : heroLoad(h)).then(() => { heroWarm(h); if (slide < 0) setSrc(slots[1 - front], h); }); };
+let front = 0; Promise.all([heroFirst, pageUp]).then(() => idle(() => heroNext(1)));
 
 /* ---------- still version: reduced motion, or no WebGL2 ---------- */
 let lenis = null, gl = null;
 function still() {
   root.classList.add('still');
+  { const el = $('.ribbon'), g = document.createElement('div'); el.classList.add('rb-still'); g.className = 'rb-grid'; for (const id of RIBBON.slice(0, 9)) { const i = new Image(); i.src = `photos/card/${id}.webp`; i.alt = ''; i.loading = 'lazy'; g.append(i); } $('.rb-stage').prepend(g); }
   // one still photo with its player in front of the heading
   const sl = slots[0]; slots[1].back.remove(); slots[1].front.remove();
   const place = () => { fitType(); const b = heroBox(sl.h, sl.img, innerWidth, innerHeight - barH()), t = `translate(${b.x}px,${b.y}px) scale(${b.k})`; sl.img.style.transform = sl.cut.style.transform = t; };
-  Promise.all([sl.img.decode(), sl.cut.decode(), document.fonts.ready, heroReady]).then(place).catch(() => {}); addEventListener('resize', place);
+  Promise.all([sl.img.decode(), sl.cut.decode(), document.fonts.ready, heroFirst]).then(() => { place(); $('.hero').classList.add('up'); }).catch(() => {}); addEventListener('resize', place);
   const grid = (photos, sport) => { const g = document.createElement('div'); g.className = 'grid';
     for (const ph of photos) { const b = document.createElement('button'), i = new Image(); b.type = 'button'; i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: ph.sport || sport }); g.append(b); }
     return g; };
   const wrap = document.createElement('section'); wrap.className = 'still-work'; wrap.id = 'work';
   for (const s in PHOTOS) { const h = document.createElement('h3'); h.textContent = NAMES[s]; wrap.append(h, grid(PHOTOS[s], s)); } $('.ribbon').after(wrap);
   const ed = new Image(); ed.className = 'ed-still'; ed.src = full(byId[EDIT.id]); ed.alt = byId[EDIT.id].alt + ', the finished edit'; ed.loading = 'lazy'; $('.ed-stage').prepend(ed);
-  fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType); $('.load').remove();
+  fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType);
 }
 
-// How we work: its own section, canvas and light ground, above the site's canvas. Mounted first: it sets its own height
-let ribbon = null; const ribbonEl = $('.ribbon'), ribbonUp = mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`), after: heroFirst }).then(r => { ribbon = r || null; }).catch(e => console.error(e));
+// The 3D part (three.js, the photos after the hero, the travelling cards) starts with the first touch, scroll, key or mouse move:
+// the first screen opens without it. Its files are fetched before that, quietly, so it is there when it is needed.
+let ribbon = null, pace = () => {}; const ribbonEl = $('.ribbon');
+const signs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'];
+const awake = new Promise(go => { const f = () => { signs.forEach(s => removeEventListener(s, f)); go(); }; signs.forEach(s => addEventListener(s, f, { passive: true })); if (location.hash || scrollY > 0) f(); else pageUp.then(() => setTimeout(f, 15000)); });
+async function fetchAhead() {
+  await Promise.all([pageUp, heroFirst]); if (navigator.connection?.saveData) return;
+  const get = u => fetch(u, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => {});
+  await Promise.all(['vendor/three.module.min.js', 'ribbon.js', 'gpu.js', 'cards.js', 'formations.js', 'stream.js'].map(get)); const q = RIBBON.map(id => `photos/card/${id}.webp`); await Promise.all([0, 1, 2].map(async () => { while (q.length) await get(q.shift()); }));
+}
+const pause = () => new Promise(f => setTimeout(f, 0));   // lets the page answer between two heavy steps
 
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { try { gl = new Cards($('#gl'), { small }); } catch { gl = null; } }
-if (gl) run(); else { still(); let t = 0; const loop = ms => { requestAnimationFrame(loop); ribbon?.frame(ribbonEl.getBoundingClientRect().top, Math.min(.05, (ms - t) / 1000)); t = ms; }; requestAnimationFrame(loop); }
+if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || sessionStorage.getItem('louarte-still')) still(); else { run(); fetchAhead(); }
 
 async function run() {
   /* which photo each card carries in each shape */
@@ -195,10 +202,8 @@ async function run() {
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
 
-  // open as soon as the first screen is ready; the rest loads behind it, in the order it will be seen
-  const bar = $('.load'); bar.style.setProperty('--p', '55%');
-  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`), document.fonts.load(`600 23px ${TEXT()}`), heroFirst]); bar.style.setProperty('--p', '100%');
-  const V = gl.V;
+  await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`)]);
+  const V = { W: 1, H: 1, stack: false };   // the viewport, shared with the cards once they are awake
 
   /* ---------- the editor's interface ---------- */
   const ed = $('.editor'), edWin = $('.ed-win'), edView = $('.ed-view'), edStrip = $('.ed-strip'), modes = $$('.ed-mode'), tools = $$('.tool[data-t]'), info = $('.ed-info');
@@ -276,7 +281,7 @@ async function run() {
   let brandY = 0, brandH = 1; let W, H, stops = [], maxY = 0, secs = {};
   const sections = $$('[data-scene]');
   function measure() {
-    W = root.clientWidth; H = innerHeight; gl.size(W, H, isStack()); stops = []; secs = {};
+    W = root.clientWidth; H = innerHeight; Object.assign(V, { W, H, stack: isStack() }); gl?.size(W, H, isStack()); stops = []; secs = {};
     fitType(); measureEditor(); { const r = $('.brand').getBoundingClientRect(); brandY = r.top; brandH = r.height; }
     for (const el of sections) {
       // data-scene="a,b" or "a*3,b*1": one stop per name, each holding its share (weight) of the section's sticky length
@@ -290,7 +295,7 @@ async function run() {
     // the light ground under Editing and About (the canvas draws on top of it)
     const gr = $('.ground'); gr.style.top = secs.editing.top + 'px'; gr.style.height = secs.about.top + secs.about.h - secs.editing.top + 'px';
     const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
-    maxY = document.documentElement.scrollHeight - H; heroReady.then(warmHero);
+    maxY = document.documentElement.scrollHeight - H; if (heroLoaded.has(HERO[heroAt].id)) heroWarm(HERO[(heroAt + 1) % HERO.length]);
   }
   function stateAt(y) {
     for (let k = 0; k < stops.length; k++) {
@@ -315,7 +320,7 @@ async function run() {
   const goto = (id, now) => { const y = target(id); if (y === null) return; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4), easing: ease, force: true }); };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
   // the three cards open their sport
-  for (const t of $$('.rb-tag')) t.addEventListener('click', () => gallery(t.dataset.sport));
+  for (const t of $$('.rb-tag, .rb-sports button')) t.addEventListener('click', () => gallery(t.dataset.sport));
 
   // the footer is under the page: reaching it with the keyboard lifts the page
   $('.foot').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) goto('contact'); });
@@ -327,7 +332,7 @@ async function run() {
 
   /* hero: the photos slide sideways under a still heading, the players passing in front of it; then the ribbon comes up over it */
   const aboutIn = $('.about-in');
-  let front = 0, heroOff = false;
+  let heroOff = false;
   const slideEase = q => q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // smooth start and end
   // one slot: photo and cut-out get the same transform, so the player sits exactly on himself
   function placeSlot(sl, W, H, sx = 0) {
@@ -362,7 +367,7 @@ async function run() {
       const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
       if (q >= 1) {
         show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt, W, H); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
-        heroClock = 0; slide = -1; slideDir = -slideDir; setSrc(cur, HERO[(heroAt + 1) % HERO.length]);
+        heroClock = 0; slide = -1; slideDir = -slideDir; heroNext(heroAt + 1);
       }
     } else placeSlot(cur, W, H);
     ring.style.strokeDashoffset = (1 - clamp(heroClock / CONFIG.heroEvery)).toFixed(4);
@@ -376,7 +381,7 @@ async function run() {
     // the flow clock: everything moves by time; scrolling adds at most half as much again, building up and fading gently
     boost += (clamp(Math.abs(lenis.velocity) / 30) - boost) * (1 - Math.exp(-dt * 2.2));
     flow += dt * (1 + .5 * boost);
-    gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
+    if (gl) gl.vel += (clamp(lenis.velocity / 60, -1, 1) - gl.vel) * .12;
 
     // hero: runs while any of it is on screen; the ribbon then comes up over it
     const heroVis = y < secs.top.h;
@@ -406,7 +411,7 @@ async function run() {
     if (box.open || gal.open) return;
     const rbDrawn = ribbon?.frame(rbTop, dt);
     // the site's cards are only on screen once the ribbon starts to leave; until then their canvas is not even there
-    const on = gl.ready && rbBottom < H; if (on !== glOn) { glOn = on; $('#gl').style.visibility = on ? '' : 'hidden'; }
+    const on = !!gl?.ready && rbBottom < H; if (on !== glOn) { glOn = on; $('#gl').style.visibility = on ? '' : 'hidden'; }
     pace(gap, on || rbDrawn);
     if (!on) return;
     gl.frame(st, flow, dt, L);
@@ -414,8 +419,16 @@ async function run() {
   }
   measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);
   if (location.hash) goto(location.hash.slice(1), true);
-  window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, gl, V, secs: () => secs };
-  requestAnimationFrame(ms => { prev = ms; tick(ms); bar.classList.add('done'); setTimeout(() => bar.remove(), 700); });
-  await ribbonUp; await heroReady;
-  await gl.load(all, cardUrl, undefined, { stamp: CONFIG.stamp, edit: EDIT }); measure(); gl.ready = true; readHisto();
+  window.__lou = { heroTest, heroFit, stops: () => stops, goto: y => lenis.scrollTo(y, { immediate: true, force: true }), state: () => state, get gl() { return gl; }, V, secs: () => secs };
+  requestAnimationFrame(ms => { prev = ms; tick(ms); });
+  heroFirst.then(() => { heroFit.clear(); requestAnimationFrame(() => $('.hero').classList.add('up')); });   // the photo and the colours come in behind the heading
+
+  await awake;
+  const fail = e => { console.error(e); sessionStorage.setItem('louarte-still', '1'); location.reload(); };   // no 3D on this device: the still version
+  try {
+    const [{ mountRibbon }, { Cards }, gpu] = await Promise.all([import('./ribbon.js'), import('./cards.js'), import('./gpu.js')]); pace = gpu.pace; await pause();
+    ribbon = await mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`) }); $('.rb-gl').classList.add('up'); await pause();
+    const g = new Cards($('#gl'), { small, shared: V }); await pause(); g.size(W, H, isStack()); await g.load(all, cardUrl, undefined, { stamp: CONFIG.stamp, edit: EDIT });
+    gl = g; measure(); gl.ready = true; readHisto();
+  } catch (e) { fail(e); }
 }

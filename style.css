@@ -50,7 +50,7 @@ button{font:inherit;color:inherit}
 .skip{position:fixed;z-index:40;left:var(--pad);top:-80px;background:var(--button);color:var(--button-ink);padding:12px 18px;border-radius:999px;text-decoration:none;font-weight:600}
 .skip:focus{top:calc(var(--bar) + 12px);outline-color:var(--paper-ink)}
 h1,h2,h3{font-weight:inherit}
-.display,.hero-claim,.brand,h2,.menu a,.load-mark{font-family:var(--display);font-weight:400;line-height:.9;text-transform:uppercase}
+.display,.hero-claim,.brand,h2,.menu a{font-family:var(--display);font-weight:400;line-height:.9;text-transform:uppercase}
 
 /* ---------- Navigation: the logo always there, links on the hero photo, a glass bar that comes back on the way up ---------- */
 .brand{position:fixed;z-index:32;left:var(--pad);top:22px;font-size:40px;line-height:1;text-decoration:none}
@@ -69,7 +69,7 @@ h1,h2,h3{font-weight:inherit}
 /* ---------- Sections: tall wrappers with a sticky stage ---------- */
 main{position:relative;z-index:2}
 .stage{position:sticky;top:0;height:100svh;overflow:hidden}
-.hero{height:100svh}
+.hero{height:100svh;background:var(--ground)}
 .editing{height:360vh}
 .about{height:270vh}
 /* Editing and About are light: their ground lies under the canvas (main.js gives it its place) */
@@ -91,18 +91,17 @@ main{position:relative;z-index:2}
 .hero-img,.hero-cut{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;will-change:transform;user-select:none}
 .hero-photo .slide+.slide{visibility:hidden}
 /* the heading sits in the exact middle of the area below the bar (main.js sets its size and centres its capitals) */
-.hero-claim{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:10vw;line-height:.9;letter-spacing:.004em;white-space:nowrap;pointer-events:none}
+.hero-claim{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:calc((100vw - 2*var(--pad))/8.71);transform:translateY(-50%);line-height:.9;letter-spacing:.004em;white-space:nowrap;pointer-events:none}
 .claim-line{display:block}
-.hero-claim.stencil{color:transparent}
+/* opening: the heading is there at once in white; then the photo comes up behind it and the colours fill the letters */
+.hero-photo,.claim-fx,.claim-shadow{opacity:0}
+.hero.up .hero-photo,.hero.up .claim-fx,.hero.up .claim-shadow{opacity:1;transition:opacity .7s var(--ease)}
+.claim-shadow canvas{display:block;width:100%;height:100%}
+.hero.up .hero-claim{color:transparent;transition:color .2s .5s}
 .claim-shadow,.claim-fx{position:absolute;pointer-events:none;background-size:100% 100%}
-.claim-fx{overflow:hidden;-webkit-mask-size:100% 100%;mask-size:100% 100%;isolation:isolate}
-.cg{position:absolute;inset:0;overflow:hidden}
-.cg i{position:absolute;inset:0 auto 0 0;width:185%;animation:ink 13s ease-in-out infinite alternate;will-change:transform}
-@keyframes ink{to{transform:translate3d(-45.9%,0,0)}}
-.c-form{position:absolute;z-index:2;inset:0;background:linear-gradient(to bottom,rgba(255,255,255,.45),rgba(255,255,255,0) 44%,rgba(0,0,0,0) 56%,rgba(0,0,0,.32))}   /* light from above */
-.c-light{position:absolute;z-index:2;top:-20%;bottom:-20%;left:0;width:26%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.2) 30%,rgba(255,255,255,.92) 52%,rgba(255,255,255,.25) 62%,rgba(255,255,255,0));animation:light 5.1s cubic-bezier(.5,0,.3,1) infinite;will-change:transform}
-@keyframes light{0%,22%{transform:translate3d(-130%,0,0) skewX(-18deg)}74%,100%{transform:translate3d(420%,0,0) skewX(-18deg)}}
-.c-grain{position:absolute;z-index:3;inset:0}
+.claim-fx{overflow:hidden;clip-path:url(#claim-cut);isolation:isolate}
+.claim-svg{position:absolute}#claim-cut{font-family:var(--display);font-weight:400}
+.cg{position:absolute;inset:0;background-repeat:no-repeat}
 .m-br{display:none}
 .hero-stage::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:150px;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0))}
 .hero-shade{position:absolute;left:0;right:0;bottom:0;height:24%;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,.3) 50%,rgba(0,0,0,0))}
@@ -180,8 +179,8 @@ p{text-wrap:pretty}   /* no single word left alone on the last line */
 .steps{position:absolute;left:calc(clamp(var(--pad),7vw,120px) + min(54vw,900px) + clamp(36px,5vw,88px));right:var(--pad);top:calc(var(--bar) + (100% - var(--bar))/2);transform:translateY(-50%);list-style:none;padding:0;display:grid;gap:clamp(26px,5vh,46px)}
 .steps button{border:0;padding:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .ed-stage :focus-visible{outline-color:#111}
-.steps li{cursor:pointer;max-width:330px;color:var(--light-ink);opacity:.36;transition:opacity .5s var(--ease)}
-.steps li:hover{opacity:.7}.steps li.on{opacity:1}
+.steps li{cursor:pointer;max-width:330px;color:var(--light-ink);opacity:.6;transition:opacity .5s var(--ease)}
+.steps li:hover{opacity:.8}.steps li.on{opacity:1}
 .num{display:inline-block;padding:3px 11px 4px;border:1px solid currentColor;border-radius:99px;font-size:16px;font-weight:500;line-height:1}
 .steps h3{margin-top:10px;font-family:var(--text);font-weight:600;font-size:clamp(34px,3.1vw,48px);line-height:1;text-transform:none}
 .steps p{margin-top:6px;font-size:21px;line-height:1.28}
@@ -216,14 +215,14 @@ body{padding-bottom:var(--foot-h)}                            /* the empty stret
 .cta:hover{padding-right:20px}
 .cta.light{background:#fff;color:#000}
 
-/* ---------- All the photos of a sport, over the darkened page ---------- */
+/* ---------- All the photos of a sport, on their own dark page ---------- */
 .gal{overflow-x:clip;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:none;color:#fff;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:rgba(255,255,255,.35) transparent}
-.gal::backdrop{background:rgba(6,7,10,.8);animation:dim .45s var(--ease)}
+.gal::backdrop{background:#0c0d10;animation:dim .45s var(--ease)}
 .gal.out,.gal.out::backdrop{opacity:0;transition:opacity .25s}
 @keyframes dim{from{opacity:0}}
 .gal-top{position:sticky;z-index:2;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(100% - 2*var(--pad),1180px);margin:0 auto;padding:22px 0 20px}
 .brand{transition:opacity .3s}html:has(.gal[open]:not(.out)) :is(.brand,.cta){opacity:0}
-.gal-top::before{content:"";position:absolute;z-index:-1;inset:0 -50vw -26px;pointer-events:none;background:linear-gradient(rgba(12,13,16,.94) 40%,rgba(12,13,16,.7) 70%,rgba(12,13,16,0))}
+.gal-top::before{content:"";position:absolute;z-index:-1;inset:0 -50vw -26px;pointer-events:none;background:linear-gradient(#0c0d10 76%,rgba(12,13,16,0))}
 .gal-top h2{font-size:46px;line-height:1}
 .gal-tabs{display:flex;gap:2px;padding:5px;border-radius:999px;background:rgba(40,41,46,.82)}
 .gal-tabs button{border:0;padding:0 16px;border-radius:999px;background:none;color:#fff;font:500 20px/40px var(--text);white-space:nowrap;cursor:pointer;transition:background-color .3s,color .3s}
@@ -248,13 +247,6 @@ body.hit{cursor:pointer}
 .box button:hover{text-decoration:underline}
 .box-prev{left:var(--pad);bottom:18px}.box-next{right:var(--pad);bottom:18px}.box-close{right:var(--pad);top:14px}
 
-.load{position:fixed;inset:0;z-index:50;background:var(--ground);display:grid;place-items:center;transition:opacity .6s var(--ease)}
-.load-mark{position:relative;font-size:clamp(64px,15vw,260px);line-height:1}
-.load-mark span{display:block}
-.load-mark span:first-child{color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.5)}
-.load-mark span+span{position:absolute;inset:0;color:var(--ink);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);transition:clip-path .6s var(--ease)}
-.load.done{opacity:0;pointer-events:none}
-
 /* ---------- Phone: the halves stack, photos in the top 52% ---------- */
 @media (max-width:820px){
   :root{--bar:64px}
@@ -263,7 +255,7 @@ body.hit{cursor:pointer}
   .hero-nav{top:10px;right:calc(var(--pad) - 8px);gap:0}.hero-nav a{padding:0 8px;font-size:20px;line-height:44px}
   .pill{left:auto;right:12px;top:12px;transform:translate(0,calc(-100% - 28px)) scale(.94);transform-origin:100% 0}.pill.on,.pill:focus-within{transform:none}.pill a{padding:0 11px;font-size:18px;line-height:38px}
   .gal-top{grid-template-columns:1fr auto;gap:10px;padding:14px 0}.gal-top h2{font-size:34px}.gal-tabs{grid-row:2;grid-column:1/-1;justify-self:stretch;justify-content:space-between}.gal-tabs button{padding:0 9px;font-size:17px;line-height:36px}.gal-close{width:44px;height:44px}.gal-cols,.gal-col{gap:10px}
-  .hero-claim{line-height:.88}
+  .hero-claim{line-height:.88;font-size:calc((100vw - 2*var(--pad))/4.88)}
   .m-br{display:inline}
   .hero-shade{height:30%}
   .hero-foot{flex-wrap:wrap;row-gap:10px}
@@ -297,7 +289,7 @@ body.hit{cursor:pointer}
 .still .editing,.still .about{background:var(--light)}.still .ground,.still .pill{display:none}
 .still .steps{position:static;width:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;transform:none;padding:0 var(--pad) clamp(48px,10vh,120px)}
 .still .steps li{opacity:1}
-.still .editor,.still .ed-over,.still #gl,.still .load,.still .hero-pause{display:none}
+.still .editor,.still .ed-over,.still #gl,.still .hero-pause{display:none}
 .still .ed-still{display:block;width:min(100% - 2*var(--pad),560px);height:auto;margin:clamp(48px,10vh,120px) var(--pad) 32px;border-radius:12px}
 .still .lou{display:block;width:min(100% - 2*var(--pad),520px);height:auto;margin:0 var(--pad) 32px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,220px),1fr));gap:10px;margin-top:28px}
