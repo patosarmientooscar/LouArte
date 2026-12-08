@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-08T12:48:57.151Z",
         "reason": "Agent: visible headline is four words (Built for the moment) that the brief asks to fill the width; the extra characters are a visually hidden SEO prefix"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-08T14:02:36.314Z",
+        "reason": "Claude: both hits are layout the static scan cannot see: the How we work section (delivered finished) places its text absolutely inside the sticky stage, 5-43% from the sides (22px on a phone); the editor title bar centres its text in a fixed-height grid row with 16px side padding"
       }
     ]
   }
