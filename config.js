@@ -19,6 +19,10 @@ export const CONFIG = {
 // To show a real pair, put the unedited file here (same framing as 'after').
 export const EDIT = { id: '37', after: 'photos/full/37.jpg', before: '' };
 
+// How we work (ribbon.js): 18 photos from photos/card, in this order: football, basketball, volleyball, football...
+// The order decides which of the three streams a photo joins, and 18 must divide the ring (SET.ring, 36 cards).
+export const RIBBON = ['37', '05', '09', '31', '49', '18', '23', '57', '20', '34', '56', '15', '38', '47', '12', '22', '54', '11'];
+
 // Hero: one photo at a time, its player cut out (photos/front/front-ID.webp, same size in pixels as the photo) and standing
 // in front of the heading. Values measured on a 1440 x 900 screen, below the white bar:
 //   w    width the photo is shown at          cx  the player's centre in the original photo (x, px)

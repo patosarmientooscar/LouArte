@@ -67,8 +67,7 @@ h1,h2,h3{font-weight:inherit}
 /* ---------- Sections: tall wrappers with a sticky stage ---------- */
 main{position:relative;z-index:2}
 .stage{position:sticky;top:0;height:100svh;overflow:hidden}
-.hero{height:calc(100svh + 45vh)}
-.how{height:calc(100svh + 270vh)}
+.hero{height:100svh}
 .work{height:390vh}
 .editing{height:360vh}
 .about{height:260vh}
@@ -110,14 +109,15 @@ main{position:relative;z-index:2}
 .hero-pause[aria-pressed=true] .i-play{display:block}
 .hero-pause[aria-pressed=true] .i-pause{display:none}
 
-/* ---------- How we work: a white half slides in from the right over the floor of photos ---------- */
 p{text-wrap:pretty}   /* no single word left alone on the last line */
-.how-panel{right:0;transform:translate3d(101%,0,0);will-change:transform}
-.how-in{position:absolute;inset:calc(var(--bar) + var(--pad)) clamp(32px,6vw,112px) var(--pad);display:flex;flex-direction:column;justify-content:center}
-.how-h{font:600 64px/1 var(--text);text-transform:none;letter-spacing:0}
-.how-list{list-style:none;padding:0;margin-top:clamp(36px,6.5vh,72px);display:grid;gap:clamp(26px,4.4vh,48px);max-width:30em}
-.how-list h3{font:600 30px/1.1 var(--text)}
-.how-list p{margin-top:8px;font-size:23px;line-height:1.38;color:var(--paper-soft)}
+
+/* ---------- How we work: the ribbon section (ribbon.js + ribbon.css, kept as delivered). Its own canvas and light ground
+   sit above the site's canvas. Here only what makes the site's type rules leave it alone, and its title below the bar. */
+.ribbon{font-size:16px;line-height:normal}
+.ribbon h2,.ribbon h3{font-family:inherit;text-transform:none}
+.ribbon p{text-wrap:wrap}
+.ribbon .rb-title{top:calc(var(--bar) + clamp(26px,6.2vh,70px))}
+@media(max-width:760px){.ribbon .rb-title{top:calc(var(--bar) + 12px)}}
 
 /* ---------- Work: names on a black half with paint ---------- */
 .sports{position:absolute;inset:0;list-style:none;padding:0}
@@ -240,12 +240,6 @@ body.hit{cursor:pointer}
   .btn{height:50px;padding:0 22px;font-size:21px}
   .panel{top:52%;left:0;right:0;bottom:0;width:auto}
   .panel-in{inset:var(--pad)}
-  .how-panel{top:42%}
-  .how-in{inset:calc(var(--pad) + 4px) var(--pad) var(--pad)}
-  .how-h{font-size:44px}
-  .how-list{margin-top:22px;gap:18px}
-  .how-list h3{font-size:25px}
-  .how-list p{margin-top:4px;font-size:20px;line-height:1.3}
   .sport-line{font-size:20px}
   .about .panel{overflow:hidden}
   .about-in{justify-content:flex-start;bottom:auto;will-change:transform}   /* taller than its half: main.js scrolls it up during the hold */
@@ -268,11 +262,11 @@ body.hit{cursor:pointer}
 
 /* ---------- Still version: reduced motion, or no WebGL2 ---------- */
 .still .hero{height:100svh}
-.still .how,.still .work,.still .editing,.still .about{height:auto}
+.still .work,.still .editing,.still .about{height:auto}
 .still .stage{position:relative;height:auto;overflow:visible}
 .still .hero .stage{height:100svh;overflow:hidden}   /* its photo and headline are absolute: keep the screen-tall box */
-.still .panel,.still .panel-in,.still .how-in{position:static;width:auto;inset:auto;transform:none}
-.still .panel-in,.still .how-in{padding:clamp(48px,10vh,120px) var(--pad)}
+.still .panel,.still .panel-in{position:static;width:auto;inset:auto;transform:none}
+.still .panel-in{padding:clamp(48px,10vh,120px) var(--pad)}
 .still .panel-paint{padding:clamp(48px,10vh,120px) var(--pad)}
 .still .sports{position:static;display:grid;gap:clamp(48px,8vh,96px)}
 .still .sport-name,.still .sport-line{position:static;transform:none!important;opacity:1!important}
@@ -285,5 +279,4 @@ body.hit{cursor:pointer}
 .still .lou{display:block;width:min(100% - 2*var(--pad),520px);height:auto;margin:0 var(--pad) 32px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,220px),1fr));gap:10px;margin-top:28px}
 .grid button{border:0;padding:0;background:none;cursor:pointer}.grid img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px}
-.still .how .grid{padding:0 var(--pad) clamp(48px,10vh,120px)}
 @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:.01ms!important}}   /* 0s, not .01ms: a tiny transition on every property would make measured sizes lag */

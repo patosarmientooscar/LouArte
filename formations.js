@@ -25,57 +25,11 @@ export const photoHalf = (V, side) => V.stack ? { x0: 0, y0: 0, x1: V.W, y1: V.H
   : side === 'left' ? { x0: 0, y0: 0, x1: V.W / 2, y1: V.H } : { x0: V.W / 2, y0: 0, x1: V.W, y1: V.H };
 const mid = (V, r, z = 0) => v2.set(X(V, (r.x0 + r.x1) / 2, z), Y(V, (r.y0 + r.y1) / 2, z), z);
 
-// ---------- hero: the photo becomes card 0; the others wait stacked behind it ----------
+// ---------- hero: the cards wait stacked behind the hero photo; the ribbon section covers their way to Work ----------
 export const heroCard = V => ({ x: 0, y: V.stack ? .25 : -.12, z: 0, s: V.stack ? Math.min(V.w * .7, 2.25) : 2.4 });
 const AIR = 1 / 3;
-// The hero's hold: the photo and its cut-out shrink into card 0 (main.js), then hero>wall lays the cards on the floor
-export const heroForm = L => clamp(L / .9);
 function heroStack(o, i, V) {
   const H = heroCard(V); o.p.set(H.x, H.y, H.z - (i ? .05 + i * .003 : 0)); o.q.identity(); o.s = H.s;
-}
-
-// ---------- How we work: photos lying on the floor in perspective, diagonal, rolling slowly sideways ----------
-// Tuned so the floor fills the whole screen to its edges; the wrap where a row starts again is always off screen.
-export const FLOOR = {
-  desk: { cols: 8, rows: 6, s: 2.3, tilt: -1.02, diag: -.46, y: .9, z: -3.2, per: 11 },
-  mob: { cols: 6, rows: 8, s: 1.35, tilt: -1.0, diag: -.5, y: .95, z: -2.2, per: 11 },
-};
-const tableQ = new Quaternion();
-function wallFrame(V) {
-  const P = V.stack ? FLOOR.mob : FLOOR.desk, s = P.s, gx = s * 1.08, gy = s * 1.25 + s * .08;
-  tableQ.setFromEuler(e.set(P.tilt, 0, P.diag, 'XYZ'));
-  return { P, s, gx, gy, c: v2.set(0, P.y, P.z) };
-}
-// slot k of the floor at flow time t (V.tw: the floor's own calm clock)
-function floorAt(o, k, t, V) {
-  const F = wallFrame(V), P = F.P, c = k % P.cols, r = Math.floor(k / P.cols), span = P.cols * F.gx;
-  // sideways, one card width every P.per seconds; every other row is laid half a card along, like bricks
-  const u = mod(c * F.gx + t * F.gx / P.per + (r % 2) * F.gx * .5, span);
-  v.set(u - span / 2, (r - (P.rows - 1) / 2) * F.gy, 0).applyQuaternion(tableQ);
-  o.p.copy(v).add(F.c); o.q.copy(tableQ); o.s = F.s * edge(u / span, .025);
-  return o;
-}
-export function wall(o, i, t, V) { floorAt(o, V.line ? V.line[i] : i, V.tw ?? t, V); }
-// The order cards lie down in: card 0 (the hero photo) takes the slot nearest the middle of the screen, the rest
-// spread out from there. Set while the hero holds (every card is still stacked behind the photo), so it never shows.
-const fl = pose(), cen = new Vector3();
-export function lineFromFloor(V, t, cam) {
-  const n = N, d = new Array(n), line = V.line || (V.line = new Array(n));
-  for (let k = 0; k < n; k++) { floorAt(fl, k, V.tw ?? t, V); cen.copy(fl.p).project(cam); d[k] = [k, Math.hypot(cen.x * V.W / V.H, cen.y + .05) + (fl.s < .2 ? 9 : 0)]; }
-  d.sort((a, b) => a[1] - b[1]); for (let i = 0; i < n; i++) line[i] = d[i][0];
-  return line;
-}
-
-// ---------- the deck: collected one by one, opened slightly into a fan ----------
-export function deck(o, i, t, V, cross = 0, cy = null, sc = 1) {
-  const m = V.stack, k = V.line ? V.line[i] : i, depth = N - 1 - k, s = (m ? 1.55 : 2.5) * sc;
-  const a = mid(V, photoHalf(V, 'left')).clone(), b = mid(V, photoHalf(V, 'right')).clone(), c = a.lerp(b, cross);
-  if (cy !== null) c.y = Y(V, cy);
-  if (!m) { c.x += .4 * sc; c.y -= 1.05 * sc; } else c.y -= .55 * sc;     // the fan leans up and left from its pivot: centre what you see, below the bar
-  const open = (1 + .12 * Math.sin(t * .5)) * (m ? .05 : .055), ang = Math.min(depth, 11) * open - .1;
-  const hgt = s * 1.25 * .62;  // the fan turns around a point below the middle, like cards held in a hand
-  o.p.set(c.x - Math.sin(ang) * hgt - depth * .004, c.y - hgt * .55 + Math.cos(ang) * hgt, .7 - depth * .014);
-  q1.setFromEuler(e.set(.08, -.16, ang)); o.q.copy(q1); o.s = s;
 }
 
 // ---------- football: big cards in two columns rolling over a huge drum towards the viewer ----------
@@ -251,8 +205,6 @@ export function far(o, i, t, V) {
 
 export const FORMATIONS = {
   hero(o, i, L, t, V) { heroStack(o, i, V); },
-  wall(o, i, L, t, V) { wall(o, i, t, V); },
-  deck(o, i, L, t, V) { deck(o, i, t, V, 0); },
   football(o, i, L, t, V) { roll(o, i, t, V); },
   basketball(o, i, L, t, V) { wheels(o, i, t, V); },
   volleyball(o, i, L, t, V) { net(o, i, t, V); },
@@ -281,31 +233,6 @@ const at = (V, side, dx = 0, dy = 0, z = 0) => { const c = mid(V, photoHalf(V, s
 const OPT = { air: AIR, leave: .24, land: .3, turn: .2, grow: .5, fan: .85 };   // fan: a page turned towards the viewer, never edge-on
 const tA = pose(), tB = pose();
 export const TRANSITIONS = {
-  // The hero photo, now card 0, leaves first and lies down in the middle of the floor; the others follow it in one line
-  // out from behind it and spread over the floor from the middle outwards (V.line, set by lineFromFloor)
-  'hero>wall'(i, A, B, p, t, V, out) {
-    const path = pathOf('h>w', V, V => { const H = heroCard(V), P = V.stack ? FLOOR.mob : FLOOR.desk;
-      return [[H.x, H.y, H.z], [H.x + .3, H.y + .9, 1.6], [H.x - .2, P.y + .2, P.z + 2.6], [0, P.y - .3, P.z + .6]]; });
-    stream(out, i, N, A, B, path, p, { ...OPT, leave: .14, land: .4, turn: .25, grow: .55 });
-  },
-  // the photos on the table are collected one by one into a deck
-  'wall>deck'(i, A, B, p, t, V, out) {
-    const path = pathOf('wall>deck', V, V => { const w = at(V, 'left', 0, .3, -1.6), d = at(V, 'left', 0, .2, .7); return [w, [w[0] + .9, w[1] + .9, .8], [d[0] + .6, d[1] + .8, 2.2], d]; });
-    stream(out, V.line ? V.line[i] : i, N, A, B, path, p, { ...OPT, leave: .3, land: .22 });
-  },
-  // the deck crosses to the right half, then deals the first sport from the top
-  'deck>football'(i, A, B, p, t, V, out) {
-    // The two panels meet at a seam that rises up the screen: open black above it on the left, below it on the right.
-    // The deck rides the seam up the left half, slips across under the corner, then deals once the right half is open.
-    const sm = V.seam ?? V.H * (1 - p), c = ease(smooth(.3, .58, p)), H = V.H;
-    let cy;
-    if (V.stack) { const f = H * .26 - (H - sm), g = sm + H * .26; cy = f + (g - f) * c; }
-    else { const hp = 220, yl = Math.min(H * .5, sm - hp), yr = Math.max(H * .5, sm + hp); cy = yl + (yr - yl) * c; }
-    deck(tA, i, t, V, V.stack ? 0 : c, cy, 1 - .28 * Math.sin(Math.PI * c));
-    const k = N - 1 - (V.line ? V.line[i] : i), P = clamp((p - .56) / .44);
-    const path = pathOf('deck>football', V, V => { const d = at(V, 'right', 0, .2, .8), r = at(V, 'right', 0, -.4, 1.2); return [d, [d[0] - .2, d[1] + 1.1, 2.4], [r[0] + .2, r[1] + 1.6, 2.2], r]; });
-    stream(out, k, N, tA, B, path, P, { ...OPT, leave: .2, land: .4 });
-  },
   // the roll unrolls into the wheels
   'football>basketball'(i, A, B, p, t, V, out) {
     const path = pathOf('f>b', V, V => { const a = at(V, 'right', 0, -.6, 1.2), b = at(V, 'right', .55, 0, -1); return [a, [a[0] - .6, a[1] + 1, 2.4], [b[0] - 1.6, b[1] + .8, 1], b]; });

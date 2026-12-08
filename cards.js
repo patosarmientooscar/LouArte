@@ -1,6 +1,6 @@
 // One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass, then the paint.
 import * as THREE from './vendor/three.module.min.js';
-import { N, MAXP, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, lineFromFloor, AC } from './formations.js';
+import { N, MAXP, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, AC } from './formations.js';
 import { streamArc } from './stream.js';
 import { Paint } from './paint.js';
 
@@ -164,7 +164,6 @@ export class Cards {
     const { V } = this, { a, b, p, La, Lb } = st, e = this._e, s = this._s, q = this._q, n = this._ax;
     const custom = p > 0 && TRANSITIONS[a + '>' + b], out = this._out ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, m: 0, bend: 0 };
     const k = 1 - Math.exp(-dt * 10), cam = this.cam.position, pv = this._pv ??= new THREE.Vector3(), speed = clamp(Math.abs(this.vel));
-    if (a === 'hero' && p === 0) lineFromFloor(V, t, this.cam);   // the order the cards lie down on the floor
     const pieces = (a === 'about' || b === 'about') && V.tiles, count = pieces ? V.tiles.count : N;
     if (count !== this.count) { this.g.instanceCount = count; this.count = count; }
     const AA = this.a.array, BB = this.b.array, RR = this.rr.array, CC = this.c.array;
@@ -206,7 +205,7 @@ export class Cards {
       M0[j] = E[0]; M0[j + 1] = E[4]; M0[j + 2] = E[8]; M0[j + 3] = E[12]; M1[j] = E[1]; M1[j + 1] = E[5]; M1[j + 2] = E[9]; M1[j + 3] = E[13]; M2[j] = E[2]; M2[j + 1] = E[6]; M2[j + 2] = E[10]; M2[j + 3] = E[14];
       // blur only where a lens would lose it: very close to the camera, seen edge-on, or at the edge of the frame
       let blur = 0;
-      if (sc > 0 && !(shown === 'wall' && (p === 0 || a === 'wall' || m > .9))) {   // the floor stays sharp
+      if (sc > 0) {
         n.set(0, 0, 1).applyQuaternion(q); const face = Math.abs(n.dot(pv.subVectors(cam, e).normalize()));
         pv.copy(e).project(this.cam);
         const near = clamp((e.z - 3.4) / 3), edgeOn = 1 - smooth(.08, .36, face), rim = smooth(.86, 1.12, Math.max(Math.abs(pv.x), Math.abs(pv.y)));
@@ -229,7 +228,7 @@ export class Cards {
     const still = calmShape(a) && (p === 0 || calmShape(b)) ? 0 : .6;
     this.cx = (this.cx ?? 0) + (this.mx * .4 * still - (this.cx ?? 0)) * k * .4; this.cy = (this.cy ?? 0) + (this.my * .25 * still - (this.cy ?? 0)) * k * .4;
     this.cam.position.set(this.cx, this.cy, 10); this.cam.lookAt(this.cx * .5, this.cy * .5, 0); this.cam.updateMatrixWorld();
-    const calmAt = x => x === 'editing' || x === 'about' || x === 'wall', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
+    const calmAt = x => x === 'editing' || x === 'about', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
     this.lens.uniforms.uBase.value = (this.small ? .04 : .055) * (1 - calm);
     this.lens.uniforms.uV.value = Math.min(.26, Math.abs(this.vel) * .1);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);
