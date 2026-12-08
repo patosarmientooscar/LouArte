@@ -2,7 +2,7 @@ import { CONFIG, PHOTOS, HERO as HEROES, GOLD, EDIT, RIBBON, COVERS } from './co
 import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT, workCards, louBox } from './timing.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VER = new URL(import.meta.url).search;   // the version in index.html
+window.louStarted = true; const VER = new URL(import.meta.url).search;   // the version in index.html
 const root = document.documentElement, HERO = HEROES.filter(h => !(h.wide && innerWidth <= 820));
 const all = Object.entries(PHOTOS).flatMap(([sport, l]) => l.map(p => ({ ...p, sport })));
 const byId = Object.fromEntries(all.map(p => [p.id, p]));
@@ -176,7 +176,7 @@ async function fetchAhead() {
 }
 const pause = () => new Promise(f => setTimeout(f, 0));   // lets the page answer between two heavy steps
 
-if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || (() => { try { return sessionStorage.getItem('louarte-still'); } catch { return false; } })()) still(); else { run(); fetchAhead(); }
+if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || (() => { try { const t = +sessionStorage.getItem('louarte-still'); return Date.now() - t < 15000; } catch { return false; } })()) still(); else { run(); fetchAhead(); }
 
 async function run() {
   /* which photo each card carries in each shape */
@@ -456,9 +456,13 @@ async function run() {
 
   await awake;
   const keep = (k, v) => { try { if (v) sessionStorage.setItem(k, v); return sessionStorage.getItem(k); } catch { return '1'; } };
-  const fail = e => { console.error(e); if (keep('louarte-still') !== '1') { keep('louarte-still', '1'); location.reload(); } };   // no 3D on this device: the still version
+  // Something did not load or did not start. First the files are asked for again, past any old copy (a visit while the site is being updated), and the
+  // page starts again. Only if that fails too comes the still version, and only for this load: the next reload always tries the full site
+  const fail = async (e, again = true) => { console.error(e);
+    if (again && keep('louarte-retry') !== '1' && Date.now() - keep('louarte-retry') > 60000) { keep('louarte-retry', Date.now()); await window.freshFiles(); return location.reload(); }
+    keep('louarte-still', Date.now()); if (keep('louarte-still') !== '1') location.reload(); };
   // a phone short of memory can drop the 3D part: start it again once, and if it happens again stay with the still version
-  for (const c of [$('.rb-gl'), $('#gl')]) c.addEventListener('webglcontextlost', () => { c.style.visibility = 'hidden'; if (keep('louarte-lost')) return fail('3D lost twice'); keep('louarte-lost', '1'); const again = () => location.reload(); document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : again(); });
+  for (const c of [$('.rb-gl'), $('#gl')]) c.addEventListener('webglcontextlost', () => { c.style.visibility = 'hidden'; if (keep('louarte-lost') === '1' || Date.now() - keep('louarte-lost') < 120000) return fail('3D lost twice', false); keep('louarte-lost', Date.now()); const again = () => location.reload(); document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : again(); });
   try {
     const [{ mountRibbon }, { Cards }, gpu] = await Promise.all([import('./ribbon.js'), import('./cards.js'), import('./gpu.js')]); pace = gpu.pace; await pause();
     ribbon = await mountRibbon(ribbonEl, { photos: RIBBON.map(id => `photos/card/${id}.webp`) }); $('.rb-gl').classList.add('up'); await pause();

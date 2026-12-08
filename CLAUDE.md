@@ -40,7 +40,8 @@ Tested on Intel UHD graphics. Never turn on multisampling (`antialias`, `samples
 - Photo and athlete are two canvases drawn together in `heroDraw`, from the same rectangle. Never go back to two `<img>`: on a phone they can get out of step and the athlete is seen twice.
 - Phone framing is `m` in config.js, set by hand for each photo. Heights come from the stage (100svh, `--h`), not `innerHeight`, so nothing jumps when the address bar hides.
 - The screen is never black: on a phone the first photo is also the CSS background of `.hero-stage` until the canvases are up, and class `plain` shows it anywhere if a script fails or takes more than 5 s.
-- Versions: every script and stylesheet is loaded with `?v=` (index.html, including the import map). Raise the number in all of them whenever any of those files changes, or phones will mix old and new files.
+- If a file fails (for example while GitHub Pages is updating), the page asks for all its files again and restarts once (`freshFiles`, `startAgain` in index.html, `fail` in main.js). The still version is only for that one load: never make it stick to the tab.
+- Versions: every script and stylesheet is loaded with `?v=` (index.html, including the import map and `freshFiles`). Raise the number in all of them whenever any of those files changes, or phones will mix old and new files.
 
 ## How the timeline works
 Each section with `data-scene="a,b"` gives one stop per name (`a*19,b*8` gives them unequal shares of the hold); a stop holds while its section is sticky, and cards fly between stops. The ribbon section has no stop: the `work` stop (on the hero) waits behind it. The cards wait in four piles exactly over the ribbon's last frame (`workCards` in timing.js gives both the same places) and are dealt into the program while the ribbon scrolls away; only then is the canvas above the page (`over` in `tick`). `.ground` is the white under Editing and About, below the canvas.
