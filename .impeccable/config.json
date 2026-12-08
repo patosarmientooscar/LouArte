@@ -20,6 +20,21 @@
         ],
         "createdAt": "2026-12-08T01:11:03.378Z",
         "reason": "Claude: the only src-less img is the lightbox <dialog> image, filled by main.js when a photo is opened"
+      },
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-12-08T12:48:56.366Z",
+        "reason": "Agent: the client brief names Instrument Sans for all small text"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-08T12:48:57.151Z",
+        "reason": "Agent: visible headline is two words (Capturing greatness) that the brief asks to fill the width; the 55 extra characters are a visually hidden SEO prefix"
       }
     ]
   }
