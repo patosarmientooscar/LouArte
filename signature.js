@@ -66,7 +66,7 @@ export function build() {
   const all = [a, b].map((st, k) => st.map(p => {
     const slow = 1 - p.v / vmax;
     // thicker where it slows, a small blob where the pen lands, thinner and drier as the ink runs out
-    let w = .026 + slow * slow * .034 + Math.exp(-p.s * 14) * .016;
+    let w = .038 + Math.pow(slow, 1.6) * .056 + Math.exp(-p.s * 14) * .022;
     if (k === 0) w *= 1 - Math.max(0, p.u - .9) * 4.5;
     if (k === 1) w *= .9 - p.u * .35;
     return { ...p, t: p.t / T, w, dry: k === 0 ? Math.max(0, (p.u - .86) / .14) : p.u * .5 };

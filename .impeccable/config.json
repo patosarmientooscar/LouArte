@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-07T23:51:20.386Z",
         "reason": "Claude: dev-only type comparison page; img src is set by script from the ?p= query"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-08T01:11:03.378Z",
+        "reason": "Claude: the only src-less img is the lightbox <dialog> image, filled by main.js when a photo is opened"
       }
     ]
   }

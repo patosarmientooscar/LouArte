@@ -14,13 +14,17 @@ export const CONFIG = {
   heroEvery: 4000,          // ms each hero photo stays
 };
 
+// Editing: the photo that is picked, cropped and coloured. 'before' empty = the unedited look is simulated from 'after'.
+// To show a real pair, put the unedited file here (same framing as 'after').
+export const EDIT = { id: '37', after: 'photos/full/37.jpg', before: '' };
+
 // Hero: one photo at a time. Focus = which point of the photo stays in frame (percent), on desktop and on a phone.
 export const HERO = [
-  { id: '38', desk: [50, 52], mob: [62, 50] },
-  { id: '05', desk: [50, 24], mob: [42, 20] },
-  { id: '15', desk: [50, 36], mob: [57, 36] },
-  { id: '31', desk: [50, 42], mob: [60, 40] },
-  { id: '07', desk: [50, 34], mob: [58, 36] },
+  { id: '38', desk: [50, 18], mob: [46, 30] },
+  { id: '15', desk: [56, 50], mob: [56, 50] },
+  { id: '07', desk: [56, 50], mob: [60, 50] },
+  { id: '12', desk: [38, 50], mob: [38, 50] },
+  { id: '05', desk: [52, 50], mob: [50, 50] },
 ];
 
 // id = photo number, x/y = what to keep in frame when a photo is cropped to a 4:5 card (percent).
