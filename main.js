@@ -1,7 +1,7 @@
 import { CONFIG, PHOTOS, HERO, EDIT, RIBBON } from './config.js';
 import { Cards } from './cards.js';
-import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, photoHalf } from './formations.js';
-import { mountRibbon } from './ribbon.js';
+import { N, MAXP, SEL, PICK, visitAt, edLayout, clamp, smooth, ease, ABOUT } from './formations.js';
+import { mountRibbon, workCards } from './ribbon.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
@@ -105,19 +105,11 @@ function fitType() {
   for (const el of [wf, wt]) { const tn = el.firstChild; for (let i = 0; i < tn.length; i++) { if (tn.data[i] === ' ') continue; cr.setStart(tn, i); cr.setEnd(tn, i + 1);
     const r = cr.getBoundingClientRect(); HG.letters.push([r.left, r.top + fa - capH - bh, r.right, r.top + fa - bh]); } }
   HG.key = W + 'x' + H + ':' + fs.toFixed(1); heroFit.clear();
-  // his name on three lines, filling the white half without pushing the text out
-  const ah = $('.about-h'), ain = ah.parentElement; let lo = 24, hi = 240;
-  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ah.style.fontSize = m + 'px'; const ok = ah.scrollWidth <= ain.clientWidth + 1 && (st || ain.scrollHeight <= ain.clientHeight + 1); /* a phone scrolls the text instead */ if (ok) lo = m; else hi = m; }
-  ah.style.fontSize = lo + 'px';
+  let lo, hi;
   // the contact heading: very big, two lines
   const ch = $('.contact-h'); lo = 30; hi = 300;
   for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; ch.style.fontSize = m + 'px'; if (Math.max(...[...ch.children].map(c => c.offsetWidth)) <= W - 2 * pad + 1) lo = m; else hi = m; }
   ch.style.fontSize = lo + 'px';
-  // the editing cards: each word fills its card from edge to edge
-  for (const h of $$('.steps h3')) {
-    const li = h.parentElement, cs = getComputedStyle(li), inner = li.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = document.createRange();
-    h.style.fontSize = '100px'; r.selectNodeContents(h); h.style.fontSize = Math.min(100 * inner / r.getBoundingClientRect().width, li.clientHeight * .42) + 'px';
-  }
 }
 
 /* ---------- hero: photo, heading, the player in front ---------- */
@@ -196,7 +188,8 @@ function still() {
   const grid = (photos, sport) => { const g = document.createElement('div'); g.className = 'grid';
     for (const ph of photos) { const b = document.createElement('button'), i = new Image(); b.type = 'button'; i.loading = 'lazy'; i.src = cardUrl(ph); i.alt = ph.alt; b.append(i); b.onclick = () => open({ ...ph, sport: ph.sport || sport }); g.append(b); }
     return g; };
-  for (const li of $$('.sports li')) { const s = li.dataset.sport; li.append(grid(PHOTOS[s], s)); $('.sport-name', li).onclick = null; }
+  const wrap = document.createElement('section'); wrap.className = 'still-work'; wrap.id = 'work';
+  for (const t of $$('.rb-tag')) { const s = t.dataset.sport, h = document.createElement('h3'); h.textContent = t.textContent; wrap.append(h, grid(PHOTOS[s], s)); } $('.ribbon').after(wrap);
   const ed = new Image(); ed.className = 'ed-still'; ed.src = full(byId[EDIT.id]); ed.alt = byId[EDIT.id].alt + ', the finished edit'; ed.loading = 'lazy'; $('.ed-stage').prepend(ed);
   fitType(); document.fonts.ready.then(fitType); addEventListener('resize', fitType); $('.load').remove();
 }
@@ -211,77 +204,21 @@ async function run() {
   /* which photo each card carries in each shape */
   const idx = Object.fromEntries(all.map((p, i) => [p.id, i])), L = {};
   const fill = f => Array.from({ length: MAXP }, (_, i) => f(i));
-  for (const s of ['football', 'basketball', 'volleyball']) { const l = PHOTOS[s].map(p => idx[p.id]); L[s] = fill(i => l[(i + Math.floor(i / l.length) * 5) % l.length]); }
   // the hero photos first (card 0 is always the one on screen), then the other photos, the three sports in turn
   const heroIds = new Set(HERO.map(h => h.id)), pool = [];
   for (let j = 0; j < 16; j++) for (const s of ['football', 'basketball', 'volleyball']) { const p = PHOTOS[s][j]; if (p && !heroIds.has(p.id)) pool.push(p); }
   const mixed = fill(i => idx[i < HERO.length ? HERO[i].id : pool[(i - HERO.length) % pool.length].id]);
-  L.hero = mixed; L.contact = mixed;
+  L.contact = mixed;
+  // behind each of the three cards wait photos of its sport; the first one of each pile is the card you see
+  const SP = ['football', 'basketball', 'volleyball'], TOP = ['37', '57', '09']; L.work = fill(i => i < 3 ? idx[TOP[i]] : idx[PHOTOS[SP[i % 3]][Math.floor(i / 3) % PHOTOS[SP[i % 3]].length].id]);
   L.editing = mixed.map((x, i) => i === SEL ? idx[EDIT.id] : x);
   L.about = fill(i => i === SEL ? idx[EDIT.id] : i < N ? mixed[i] : (i * 7 + 3) % all.length);
-  const heroLayers = () => { for (let k = 0; k < HERO.length; k++) L.hero[k] = idx[HERO[(heroAt + k) % HERO.length].id]; };
-  heroLayers();
 
   const bar = $('.load'); let got = 0; const tick0 = () => bar.style.setProperty('--p', Math.min(100, got * 100) + '%');
   await Promise.all([document.fonts.load(`400 100px ${DISPLAY()}`, 'BUILT FOR LOURENÇO'), document.fonts.load(`500 23px ${TEXT()}`), document.fonts.load(`600 23px ${TEXT()}`), slots[0].img.decode().catch(() => {}),
     gl.load(all, cardUrl, p => { got = p * .9; tick0(); }, { stamp: CONFIG.stamp, edit: EDIT })]);
   got = 1; tick0();
   const V = gl.V;
-
-  /* ---------- the giant sport names: each one sized to fill the half; the active one grows, the others shrink ---------- */
-  const names = $$('.sport-name'), linesP = $$('.sport-line'), sports = ['football', 'basketball', 'volleyball'];
-  let NM = null;
-  function sizeNames(W, H) {
-    const st = isStack(), pad = parseFloat(getComputedStyle(names[0]).left), pw = st ? W : W / 2, inner = pw - 2 * pad, font = DISPLAY();
-    const F = names.map(el => { el.style.transform = 'none'; el.style.fontSize = '100px'; return 100 * inner / el.getBoundingClientRect().width; });
-    names.forEach((el, i) => { el.style.fontSize = F[i].toFixed(2) + 'px'; });
-    const small = st ? 30 : 46, nh = F.map(f => f * .86), lh = linesP.map(p => p.offsetHeight);
-    const top = st ? H * .52 : 0, area = st ? H * .48 : H, areaTop = st ? 0 : barH();
-    // the knock-out of the letters from the paint, drawn like the page draws them
-    const cv = gl.paint.textCanvas, dpr = Math.min(devicePixelRatio || 1, 1.5), cx = cv.getContext('2d');
-    cv.width = Math.round(pw * dpr); cv.height = Math.round(area * dpr);
-    const draw = F.map((f, i) => { cx.font = `400 ${f}px ${font}`; const t = names[i].textContent.toUpperCase();
-      const mt = cx.measureText(t), dom = names[i].getBoundingClientRect().width; return { t, font: cx.font, sx: dom / mt.width, base: (nh[i] - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent }; });
-    const sent = linesP.map(p => { // each line of the sentence: its words, where it starts, its baseline
-      const cs = getComputedStyle(p), font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, pr = p.getBoundingClientRect(), tn = p.firstChild, rows = [];
-      cx.font = font; const mt = cx.measureText('Hg'), lhp = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4, rg = document.createRange(), re = /\S+/g; let mm;
-      while (tn && (mm = re.exec(tn.data))) { rg.setStart(tn, mm.index); rg.setEnd(tn, mm.index + mm[0].length); const r = rg.getBoundingClientRect(), y = Math.round(r.top - pr.top);
-        let row = rows.find(q => Math.abs(q.y - y) < 4); if (!row) rows.push(row = { y, x: r.left - pr.left, w: [] }); row.w.push(mm[0]); }
-      return { font, rows: rows.map(q => ({ t: q.w.join(' '), x: q.x, b: q.y + (lhp - (mt.fontBoundingBoxAscent + mt.fontBoundingBoxDescent)) / 2 + mt.fontBoundingBoxAscent })) };
-    });
-    NM = { F, small, nh, lh, pad, pw, area, areaTop, top, dpr, draw, sent, key: '' };
-  }
-  // w: how much each name is the active one (0..1); returns the giant name's centre (panel px)
-  function layoutNames(w) {
-    const { F, small, nh, lh, area, areaTop } = NM, gap = 16, sc = w.map((x, i) => lerp(small / F[i], 1, ease(x)));
-    const hs = sc.map((s, i) => nh[i] * s + (lh[i] + 18) * ease(w[i]));
-    const total = hs.reduce((a, b) => a + b, 0) + gap * 2;
-    let y = areaTop + (area - areaTop - total) / 2, centre = 0, ys = [];
-    for (let i = 0; i < 3; i++) {
-      ys.push(y); names[i].style.transform = `translate3d(0,${y.toFixed(1)}px,0) scale(${sc[i].toFixed(4)})`;
-      const o = ease(clamp(w[i] * 1.6 - .6)); linesP[i].style.transform = `translate3d(0,${(y + nh[i] * sc[i] + 18).toFixed(1)}px,0)`; linesP[i].style.opacity = o.toFixed(3); linesP[i].style.visibility = o < .01 ? 'hidden' : '';
-      centre += (y + nh[i] * sc[i] * .56) * w[i]; y += hs[i] + gap;
-    }
-    const key = sc.map(s => s.toFixed(3)).join() + ys.map(v => v.toFixed(0)).join();
-    if (key !== NM.key) { // redraw the letters cut out of the paint (6px of black around them)
-      NM.key = key; const cv = gl.paint.textCanvas, cx = cv.getContext('2d'), d = NM.dpr;
-      cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.fillStyle = cx.strokeStyle = '#fff'; cx.lineJoin = 'round';
-      for (let i = 0; i < 3; i++) { const D = NM.draw[i]; cx.setTransform(d * sc[i] * D.sx, 0, 0, d * sc[i], d * NM.pad, d * ys[i]); cx.font = D.font; cx.lineWidth = 12 / sc[i];
-        cx.strokeText(D.t, 0, D.base); cx.fillText(D.t, 0, D.base); }
-      // the sentence sits on black too
-      for (let i = 0; i < 3; i++) { if (w[i] < .7) continue; const S = NM.sent[i]; cx.setTransform(d, 0, 0, d, d * NM.pad, d * (ys[i] + nh[i] * sc[i] + 18)); cx.font = S.font; cx.lineWidth = 14;
-        for (const r of S.rows) { cx.strokeText(r.t, r.x, r.b); cx.fillText(r.t, r.x, r.b); } }
-      gl.paint.text.needsUpdate = true;
-    }
-    return centre;
-  }
-  // paint strokes: sharp zigzags across the black half, each sport its own; x across 0..1, y around the giant name
-  const PAINT = {
-    football: { c1: '#0a5bd3', c2: '#ffffff', pts: [[-.06, .1], [.5, -.13], [.22, .02], [.8, -.16], [.6, -.04], [1.1, -.2]] },
-    basketball: { c1: '#f2601d', c2: '#a8380a', pts: [[-.06, -.17], [.44, .05], [.3, -.12], [.78, .08], [.66, -.07], [1.1, .02]] },
-    volleyball: { c1: '#ffb81c', c2: '#1f3fae', pts: [[-.06, .02], [.28, -.17], [.4, .06], [.66, -.15], [.8, .04], [1.1, -.12]] },
-  };
-  const stroke = (s, cy, reveal) => ({ pts: PAINT[s].pts.map(([x, y]) => [x, cy - .02 + y]), w: isStack() ? .11 : .095, reveal, c1: PAINT[s].c1, c2: PAINT[s].c2 });
 
   /* ---------- the editor's interface ---------- */
   const ed = $('.editor'), edWin = $('.ed-win'), edView = $('.ed-view'), edStrip = $('.ed-strip'), modes = $$('.ed-mode'), tools = $$('.tool[data-t]'), info = $('.ed-info');
@@ -301,8 +238,8 @@ async function run() {
   let histoKey = -1;
   function drawHisto(g) {
     if (!histo.a || Math.abs(g - histoKey) < .004) return; histoKey = g;
-    const c = hc.canvas, w = c.width, h = c.height; hc.clearRect(0, 0, w, h); hc.globalCompositeOperation = 'lighter';
-    const cols = ['rgba(255,70,70,.55)', 'rgba(70,255,120,.5)', 'rgba(80,140,255,.55)'], B = 48;
+    const c = hc.canvas, w = c.width, h = c.height; hc.clearRect(0, 0, w, h); hc.globalCompositeOperation = 'multiply';
+    const cols = ['rgba(255,120,110,.6)', 'rgba(110,205,140,.55)', 'rgba(110,160,255,.6)'], B = 48;
     for (let k = 0; k < 3; k++) {
       const v = Array.from({ length: B }, (_, i) => lerp(histo.a[k][i], histo.b[k][i], g)), mx = Math.max(...v) || 1;
       hc.beginPath(); hc.moveTo(0, h); v.forEach((y, i) => hc.lineTo(i / (B - 1) * w, h - Math.sqrt(y / mx) * h * .92)); hc.lineTo(w, h); hc.closePath(); hc.fillStyle = cols[k]; hc.fill();
@@ -314,12 +251,12 @@ async function run() {
     edMemo = ""; ed.style.transform = 'none'; const v = edView.getBoundingClientRect(), s = edStrip.getBoundingClientRect();
     V.ed = { viewer: { x: v.x, y: v.y, w: v.width, h: v.height }, strip: { x: s.x, y: s.y, w: s.width, h: s.height } }; V.edKey = [v.x, v.y, v.width, v.height].map(Math.round).join();
   }
-  let edStage = -1, cardW = 0;
+  let edStage = -1;
   function editor(L, top) {
     const memo = L.toFixed(5) + "|" + top.toFixed(1) + "|" + V.edKey; if (memo === edMemo) return; edMemo = memo;   // nothing moved: leave the DOM alone
     ed.style.transform = `translate3d(0,${top.toFixed(1)}px,0)`; ed.style.visibility = top > innerHeight || top < -innerHeight ? 'hidden' : '';
     const stage = L < PICK.open[1] ? 0 : L < PICK.color[0] - .02 ? 1 : 2;
-    if (stage !== edStage) { edStage = stage; modes.forEach((m, i) => m.classList.toggle('on', i === stage)); tools.forEach((t, i) => t.classList.toggle('on', i === stage)); }
+    if (stage !== edStage) { edStage = stage; modes.forEach((m, i) => m.classList.toggle('on', i === stage)); tools.forEach((t, i) => t.classList.toggle('on', i === stage)); steps.forEach((t, i) => t.classList.toggle('on', i === stage)); }
     const G = edLayout(V), cr = smooth(PICK.crop[0], PICK.crop[0] + .1, L), co = smooth(PICK.color[0], PICK.color[0] + .14, L);
     const marks = PICK.visits.filter(([k, w], j) => w === 'mark' && L > visitAt(j)).length;
     info.textContent = stage === 0 ? (marks ? `${marks} picked of 48` : '48 frames') : stage === 1 ? `${Math.round(lerp(1600, 1412, cr))} × ${Math.round(lerp(1884, 1662, cr))}  ${lerp(-2.6, 0, smooth(.47, .6, L)).toFixed(1)}°` : `Grade ${Math.round(co * 100)}%`;
@@ -347,9 +284,6 @@ async function run() {
     }
     cursor.style.opacity = show.toFixed(3); cursor.style.transform = `translate3d(${(cx - 4).toFixed(1)}px,${(cy - 2 + top).toFixed(1)}px,0)`;
     clickEl.style.opacity = clk >= 0 ? (1 - clk).toFixed(3) : 0; clickEl.style.transform = `translate3d(${cx.toFixed(1)}px,${(cy + top).toFixed(1)}px,0) scale(${(.4 + clk * .9).toFixed(3)})`;
-    // the three cards on the right pass sideways, in step with the program
-    const f = smooth(PICK.open[1] - .04, PICK.open[1] + .04, L) + smooth(PICK.color[0] - .05, PICK.color[0] + .03, L), gap = isStack() ? 14 : 22;
-    steps.forEach((el, j) => { const d = j - f, x = d * (cardW + gap); el.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`; el.style.opacity = d < -.02 ? Math.max(0, 1 + d * 2.2).toFixed(3) : 1; el.style.visibility = d < -.6 ? 'hidden' : ''; });
   }
   // the glass lens in the frame: it travels over the photo, then the colour spreads from it
   function lensAt(L) {
@@ -363,16 +297,18 @@ async function run() {
   const sections = $$('[data-scene]');
   function measure() {
     W = root.clientWidth; H = innerHeight; gl.size(W, H, isStack()); stops = []; secs = {};
-    fitType(); sizeNames(W, H); measureEditor(); cardW = steps[0].offsetWidth;
+    fitType(); measureEditor();
     for (const el of sections) {
       // data-scene="a,b" or "a*3,b*1": one stop per name, each holding its share (weight) of the section's sticky length
       const top = el.getBoundingClientRect().top + scrollY, h = el.offsetHeight, hold = Math.max(0, h - H), sc = el.dataset.scene.split(',').map(x => x.split('*')), sum = sc.reduce((a, x) => a + (+x[1] || 1), 0);
       secs[el.id] = { top, h }; let at = top;
       sc.forEach(([name, wt], j) => { const seg = hold * (+wt || 1) / sum; stops.push({ name, el, a0: at + (j ? seg * .32 : 0), a1: at + seg }); at += seg; });
     }
-    // the cards travel from the hero to Work behind the ribbon; the first sport holds from the moment Work starts to show
-    secs.rb = { top: ribbonEl.getBoundingClientRect().top + scrollY, h: ribbonEl.offsetHeight };
-    const fb = stops.find(s => s.name === 'football'); fb.go = fb.a0; fb.a0 = Math.max(stops[0].a1, fb.a0 - H);
+    // the cards wait behind Selected work; they pour into the program while the ribbon scrolls away and for a moment after
+    V.wk = workCards(ribbonEl); secs.rb = { top: ribbonEl.getBoundingClientRect().top + scrollY, h: ribbonEl.offsetHeight };
+    const es = stops.find(s => s.name === 'editing'); stops[0].a1 = es.a0 - H * .82; es.go = es.a0 + H * .35; es.a0 += H * .35;
+    // the light ground under Editing and About (the canvas draws on top of it)
+    const gr = $('.ground'); gr.style.top = secs.editing.top + 'px'; gr.style.height = secs.about.top + secs.about.h - secs.editing.top + 'px';
     const ain = $('.about-in'); ain.style.transform = ''; secs.abOver = isStack() ? Math.max(0, ain.offsetHeight - ain.parentElement.clientHeight + 24) : 0; secs.abStop = stops.find(s => s.name === 'about');
     const ch = $('.contact-h'); secs.contactH = { off: ch.getBoundingClientRect().top + scrollY - secs.contact.top, h: ch.offsetHeight };
     maxY = document.documentElement.scrollHeight - H; drawContactText(); heroReady.then(warmHero);
@@ -402,29 +338,18 @@ async function run() {
   }
 
   lenis = new Lenis({ lerp: .07, wheelMultiplier: .75, touchMultiplier: 1, syncTouch: false, autoRaf: false });
-  const sportStop = s => stops.find(x => x.name === s);
   const target = id => {
     if (!id || id === 'top') return 0; if (id === 'contact') return maxY;
-    if (sports.includes(id)) { const s = sportStop(id), a0 = s.go ?? s.a0; return a0 + (s.a1 - a0) * .02; }
+    if (id === 'work') return secs.rb.top + secs.rb.h - H * 1.04;   // Selected work: the end of the ribbon
     const el = document.getElementById(id); if (!el) return null; const s = stops.find(s => s.el === el), a0 = s && (s.go ?? s.a0); return s ? a0 + (s.a1 - a0) * .02 : el.offsetTop;
   };
   const goto = (id, now) => { const y = target(id); if (y === null) return; lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: clamp(Math.abs(y - scrollY) / H * .45, 1.2, 3.4), easing: ease, force: true }); };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); if (mb.getAttribute('aria-expanded') === 'true') menu(false); goto(a.hash.slice(1)); history.replaceState(null, '', a.hash); });
-  names.forEach((b, i) => b.addEventListener('click', () => goto(sports[i])));
-
-  /* pointer: hover and click on cards */
-  let px = -2, py = -2, moved = false; const fine = matchMedia('(hover:hover)').matches;
-  const inCut = (x, y) => cutNow && x > cutNow.x0 && x < cutNow.x1 && y > cutNow.y0 && y < cutNow.y1;
-  const clickable = st => st && st.p === 0 && ['football', 'basketball', 'volleyball'].includes(st.a);
-  const overRb = y => y < secs.rb.top + secs.rb.h - (lenis.scroll ?? scrollY);   // the ribbon still covers this height of the screen
-  addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; px = e.clientX; py = e.clientY; gl.mx = px / W * 2 - 1; gl.my = 1 - py / H * 2; moved = true; });
-  addEventListener('click', e => {
-    if (e.target.closest('a,button,dialog,.bar,.panel-light,.ribbon,input,select,textarea,label') || !clickable(state) || inCut(e.clientX, e.clientY)) return;
-    const i = gl.pick(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); if (i >= 0) open(all[gl.P[i].layer], gl.rect(i));
-  });
+  // the three cards open their sport
+  for (const t of $$('.rb-tag')) t.addEventListener('click', () => open({ ...PHOTOS[t.dataset.sport][0], sport: t.dataset.sport }));
 
   /* nav: the section you are in */
-  const navLinks = $$('.links a'), owner = { football: 'work', basketball: 'work', volleyball: 'work', editing: 'editing', about: 'about', contact: 'contact' };
+  const navLinks = $$('.links a'), owner = { work: null, editing: 'editing', about: 'about', contact: 'contact' };
   let navOn = null;
   const setNav = id => { if (id === navOn) return; navOn = id; for (const l of navLinks) l.hash === '#' + id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); };
 
@@ -445,7 +370,7 @@ async function run() {
     heroHold = true; heroAt = i; heroClock = 0; slideDir = dir; const cur = slots[front], nxt = slots[1 - front];
     setSrc(cur, HERO[i]); show(cur, true, 1); cur.front.style.clipPath = '';
     if (q >= 0) { setSrc(nxt, HERO[(i + 1) % HERO.length]); show(nxt, true, 2); slide = q * .9999; } else { show(nxt, false, 1); slide = -1; }
-    heroLayers(); return Promise.all([cur.img, cur.cut, nxt.img, nxt.cut].map(im => im.decode().catch(() => {})));
+    return Promise.all([cur.img, cur.cut, nxt.img, nxt.cut].map(im => im.decode().catch(() => {})));
   };
   function hero(dt, active) {
     if (heroHold) dt = 0;
@@ -465,14 +390,14 @@ async function run() {
       const hide = (W * s * .28).toFixed(1); cur.front.style.clipPath = slideDir > 0 ? `inset(0 0 0 ${hide}px)` : `inset(0 ${hide}px 0 0)`;
       if (q >= 1) {
         show(cur, false, 1); cur.front.style.clipPath = ''; placeSlot(nxt, W, H); front = 1 - front; heroAt = (heroAt + 1) % HERO.length;
-        heroClock = 0; slide = -1; slideDir = -slideDir; heroLayers(); setSrc(cur, HERO[(heroAt + 1) % HERO.length]);
+        heroClock = 0; slide = -1; slideDir = -slideDir; setSrc(cur, HERO[(heroAt + 1) % HERO.length]);
       }
     } else placeSlot(cur, W, H);
     ring.style.strokeDashoffset = (1 - clamp(heroClock / CONFIG.heroEvery)).toFixed(4);
   }
 
   /* ---------- one loop ---------- */
-  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, cutNow = null, paintKey = '';
+  let state = null, prev = 0, clock = 0, flow = 0, boost = 0, paintKey = '', over = null;
   function tick(ms) {
     requestAnimationFrame(tick); lenis.raf(ms); const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms; clock += dt;
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
@@ -485,30 +410,20 @@ async function run() {
     const heroVis = y < secs.top.h;
     if (heroVis || !heroOff) { heroPhoto.style.opacity = heroFront.style.opacity = heroVis ? '' : 0; heroOff = !heroVis; hero(dt, heroVis); }
     const rbTop = secs.rb.top - y, rbBottom = rbTop + secs.rb.h, rbOn = rbTop < H && rbBottom >= H;   // the ribbon comes in or fills the screen
-    setNav(rbOn ? null : owner[st.p > .5 ? st.b : st.a] || null);
+    setNav(rbOn ? (rbBottom < H * 2.2 ? 'work' : null) : owner[st.p > .5 ? st.b : st.a] || null);
 
     // sticky stages that the canvas follows
-    const workTop = stageTop('work', y), edTop = stageTop('editing', y);
-    V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y + secs.contactH.off; V.seam = secs.work.top - y;
+    V.rbY = Math.min(0, rbBottom - H); const edTop = stageTop('editing', y);
+    V.edY = edTop; V.abY = stageTop('about', y); V.ctY = secs.contact.top - y + secs.contactH.off;
     if (secs.abOver) { const A = secs.abStop, k = smooth(.05, .9, clamp((y - A.a0) / (A.a1 - A.a0))); aboutIn.style.transform = `translate3d(0,${(-secs.abOver * k).toFixed(1)}px,0)`; }
-    // the black half of Work cuts the cards with a hard line, and carries the paint
-    const stk = isStack(), cut = workTop < H && workTop > -H ? (stk ? { x0: 0, y0: workTop + H * .52, x1: W, y1: workTop + H } : { x0: 0, y0: workTop, x1: W / 2, y1: workTop + H }) : null;
-    st.cut = cutNow = cut;
-    const inWork = ['football', 'basketball', 'volleyball'].includes(st.a) || ['football', 'basketball', 'volleyball'].includes(st.b);
-    if (inWork) {
-      const w = [0, 0, 0], ia = sports.indexOf(st.a), ib = sports.indexOf(st.b);
-      if (ia >= 0 && ib >= 0 && st.p > 0) { w[ia] = 1 - ease(st.p); w[ib] = ease(st.p); } else if (ib >= 0 && st.p > 0) w[ib] = 1; else if (ia >= 0) w[ia] = 1; else w[0] = 1;
-      const cyPx = layoutNames(w), r = stk ? { x: 0, y: workTop + H * .52, w: W, h: H * .48 } : { x: 0, y: workTop, w: W / 2, h: H }, cy = cyPx / r.w;
-      let A = null, B = null;
-      if (ia >= 0 && ib >= 0 && st.p > 0) { A = stroke(st.a, cy, 1); B = stroke(st.b, cy, smooth(.1, .85, st.p)); if (st.p > .92) A = null; }
-      else if (ia >= 0) B = stroke(st.a, cy, 1);
-      gl.paint.set(r, { w: W, h: H }, A, B, { text: true });
-      if (paintKey !== 'work') { paintKey = 'work'; gl.paint.u.uText.value = gl.paint.text; }
-    } else if (st.a === 'about' && st.b === 'contact' || st.a === 'contact') {
+    // while the photos pour out of the three cards they fly above the page; otherwise the page's own layers are on top
+    const ov = st.a === 'work' && st.p > 0; if (ov !== over) { over = ov; $('#gl').style.zIndex = ov ? 3 : ''; }
+    st.wave = st.a === 'about' ? 1.5 * smooth(ABOUT.wave[0], ABOUT.wave[1], st.La) : st.b === 'contact' || st.a === 'contact' ? 1.5 : 0;
+    if (st.a === 'about' && st.b === 'contact' || st.a === 'contact') {
       // contact: one stroke in all three colours behind the heading
       const top = secs.contact.top - y + secs.contactH.off - secs.ctPad, h = secs.contactH.h + secs.ctPad * 2, r = { x: 0, y: top, w: W, h }, a = h / W;
       const rev = st.a === 'contact' ? 1 : smooth(.45, 1, st.p);
-      const pts = stk ? [[-.05, a * .3], [.55, a * .62], [.45, a * .36], [1.06, a * .72]] : [[-.04, a * .62], [.34, a * .3], [.29, a * .52], [.7, a * .22], [.64, a * .46], [1.06, a * .2]];
+      const stk = isStack(), pts = stk ? [[-.05, a * .3], [.55, a * .62], [.45, a * .36], [1.06, a * .72]] : [[-.04, a * .62], [.34, a * .3], [.29, a * .52], [.7, a * .22], [.64, a * .46], [1.06, a * .2]];
       if (paintKey !== 'contact') { paintKey = 'contact'; ctTex.image = ctText; ctTex.needsUpdate = true; gl.paint.u.uText.value = ctTex; }
       gl.paint.set(r, { w: W, h: H }, null, { pts, w: stk ? .085 : .07, reveal: rev, c1: '#0a5bd3', c2: '#f2601d' }, { tri: true, c3: '#ffb81c', text: true });
     } else gl.paint.set(null);
@@ -521,12 +436,10 @@ async function run() {
     } else if (ed.style.visibility !== 'hidden') ed.style.visibility = 'hidden';
     if (box.open) return;
     // one canvas draws at a time: while the ribbon comes in (the hero covers the rest) and while it fills the screen, the
-    // site's cards wait; they draw again once Work starts to show below it
+    // site's cards wait; they draw again once Editing starts to show below it
     if (rbOn) return;
     gl.frame(st, flow, dt, L);
 
-    if (fine && moved) { gl.hover = clickable(st) && !inCut(px, py) && !overRb(py) ? gl.pick(px / W * 2 - 1, 1 - py / H * 2) : -1; document.body.classList.toggle('hit', gl.hover >= 0); moved = false; }
-    else if (gl.hover >= 0 && !clickable(st)) { gl.hover = -1; document.body.classList.remove('hit'); }
   }
   const ctTex = new (gl.paint.text.constructor)(ctText); ctTex.minFilter = gl.paint.text.minFilter; ctTex.generateMipmaps = false;
   measure(); addEventListener('resize', measure); new ResizeObserver(() => measure()).observe(document.body);

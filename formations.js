@@ -25,55 +25,12 @@ export const photoHalf = (V, side) => V.stack ? { x0: 0, y0: 0, x1: V.W, y1: V.H
   : side === 'left' ? { x0: 0, y0: 0, x1: V.W / 2, y1: V.H } : { x0: V.W / 2, y0: 0, x1: V.W, y1: V.H };
 const mid = (V, r, z = 0) => v2.set(X(V, (r.x0 + r.x1) / 2, z), Y(V, (r.y0 + r.y1) / 2, z), z);
 
-// ---------- hero: the cards wait stacked behind the hero photo; the ribbon section covers their way to Work ----------
-export const heroCard = V => ({ x: 0, y: V.stack ? .25 : -.12, z: 0, s: V.stack ? Math.min(V.w * .7, 2.25) : 2.4 });
+// ---------- work: the cards wait behind the three cards of Selected work (drawn by the ribbon), ready to pour into the program ----------
 const AIR = 1 / 3;
-function heroStack(o, i, V) {
-  const H = heroCard(V); o.p.set(H.x, H.y, H.z - (i ? .05 + i * .003 : 0)); o.q.identity(); o.s = H.s;
-}
-
-// ---------- football: big cards in two columns rolling over a huge drum towards the viewer ----------
-function rollFrame(V) {
-  const m = V.stack, s = m ? 1.45 : 2.2, gap = s * .05, pitch = s * 1.25 + gap, R = (N / 2) * pitch / TAU;
-  const c = mid(V, photoHalf(V, 'right')), zf = m ? .6 : 1.4;
-  return { s, gap, pitch, R, x: c.x + (m ? 0 : .1), zc: zf - R, yc: c.y - (m ? .2 : .4) - R * Math.sin(m ? .5 : .62) };
-}
-export function roll(o, i, t, V) {
-  const F = rollFrame(V), j = N - 1 - (V.line ? V.line[i] : i), col = j % 2, row = Math.floor(j / 2);
-  // phi: angle from the front of the drum towards its top; the surface comes over the top and down at you
-  const phi = mod(row * F.pitch / F.R - t * F.pitch / F.R / 3.2 + .2, TAU) - Math.PI * .5;
-  o.p.set(F.x + (col - .5) * (F.s + F.gap), F.yc + F.R * Math.sin(phi), F.zc + F.R * Math.cos(phi));
-  o.q.setFromEuler(e.set(-phi, 0, 0));
-  o.s = F.s * smooth(-.62, -.44, phi) * (1 - smooth(1.25, 1.45, phi));
-}
-
-// ---------- basketball: two wheels, one inside the other, turning opposite ways ----------
-const wheelQ = new Quaternion();
-export function wheels(o, i, t, V) {
-  const m = V.stack, outer = i < 28, n = outer ? 28 : 20, k = outer ? i : i - 28;
-  // on a phone both wheels fit the photo area, the outer one just leaving it at the sides
-  const Ro = m ? V.w * .56 : 3.75, R = outer ? Ro : Ro * (m ? .56 : .587), s = outer ? (m ? Ro * .3 : 1.08) : (m ? Ro * .22 : .8);
-  const th = k / n * TAU + (outer ? 1 : -1) * t * TURN + (outer ? 0 : .25);
-  const c = mid(V, photoHalf(V, 'right'));
-  wheelQ.setFromEuler(e.set(.1, m ? 0 : -.3, 0));
-  v.set(Math.cos(th) * R, Math.sin(th) * R, outer ? 0 : .2).applyQuaternion(wheelQ);
-  o.p.set(c.x + (m ? 0 : .55) + v.x, c.y + (m ? -.1 : -.15) + v.y, -1.1 + v.z);
-  q1.setFromEuler(e.set(0, 0, th - Math.PI / 2)); o.q.copy(wheelQ).multiply(q1); o.s = s;
-}
-
-// ---------- volleyball: a curved net of cards as tall as the screen, sliding sideways ----------
-export function net(o, i, t, V) {
-  const m = V.stack, rows = 4, cols = 12, r = i % rows, c = Math.floor(i / rows);
-  const s = m ? .84 : 1.3, gx = s * 1.06, gy = s * 1.25 + s * .06, span = cols * gx;
-  const u = mod(c * gx + t * gx / 5, span), x = u - span / 2, y = (1.5 - r) * gy;
-  // now and then the ball touches the net: a soft wave runs out from one point
-  const ev = Math.floor(t / 7), te = t - ev * 7, hx = (hash(ev, 3) - .3) * 4, hy = (hash(ev, 4) - .5) * 2;
-  const d = Math.hypot(x - hx, y - hy), amp = .42 * Math.exp(-te * .55) * smooth(0, .4, te) * smooth(-1, .5, te * 3.2 - d);
-  const w = Math.sin(d * 1.9 - te * 4.2) * amp * Math.exp(-d * .22), dw = Math.cos(d * 1.9 - te * 4.2) * 1.9 * amp * Math.exp(-d * .22);
-  const curve = m ? .06 : .045, c0 = mid(V, photoHalf(V, 'right'));
-  o.p.set(c0.x + (m ? 0 : .6) + x, c0.y + y + (m ? 0 : -.1), -1.4 + x * x * curve + w);
-  const gxw = dw * (x - hx) / (d + .3), gyw = dw * (y - hy) / (d + .3);
-  o.q.setFromEuler(e.set(gyw * .9, -(2 * x * curve + gxw * .9), 0)); o.s = s * edge(u / span, .02);
+// V.wk: the same three places as the ribbon's last frame (workCards in ribbon.js); V.rbY: how far the ribbon has scrolled away (px)
+function workStack(o, i, V) {
+  const c = V.wk, l = i % 3, n = Math.floor(i / 3);
+  toWorld(o, V, { x: V.W / 2 + (l - 1) * c.dx, y: c.y + (l - 1) * c.dy, w: c.k * .985 }, V.rbY || 0); o.p.z = -.02 - n * .004; o.q.identity();
 }
 
 // ---------- editing: the contact sheet inside the program, then one frame ----------
@@ -117,17 +74,23 @@ export function editing(o, i, L, t, V) {
   }
 }
 
-// ---------- about: the cards become Lourenço, then his portrait ----------
-// Tiles cover the photo half with 4:5 cells, finer on the curls, the hands and the camera. Figure tiles carry sports photos
-// clipped to his silhouette; background tiles wait inside a nearby figure tile until the portrait spreads.
-export const LOU = { w: 1159, h: 1932, focusY: .16, cam: [250, 1150] };
+// ---------- about: the cards become Lourenço's silhouette, then his photo ----------
+// Tiles cover the portrait with 4:5 cells, finer on the curls, the hands and the camera. They carry sports photos clipped to his
+// silhouette; then his photo comes through them in one soft wave from the camera outwards (card shader, uWave). No tile turns.
+export const LOU = { w: 1159, h: 1932, focusY: .12, cam: [250, 1150] };
+// where the portrait sits (px): a framed picture on the right, or at the top on a phone
+export const louBox = V => {
+  const bar = V.W <= 820 ? 64 : 84, h = V.stack ? V.H * .4 : Math.min((V.H - bar) * .74, V.W * .5), w = h * .74;
+  const cx = V.stack ? V.W / 2 : V.W * .72, cy = V.stack ? bar + 18 + h / 2 : bar + (V.H - bar) / 2;
+  return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+};
 let TILES = null;
 export function tiles(V, mask) {
   const key = V.W + 'x' + V.H + V.stack;
   if (TILES && TILES.key === key) return TILES;
-  const P = photoHalf(V, 'right'), Pw = P.x1 - P.x0, Ph = P.y1 - P.y0;
+  const P = louBox(V), Pw = P.x1 - P.x0, Ph = P.y1 - P.y0;
   const k = Math.max(Pw / LOU.w, Ph / LOU.h), ox = (Pw - LOU.w * k) / 2, oy = (Ph - LOU.h * k) * LOU.focusY;
-  const cols0 = 4, cw0 = Pw / cols0, ch0 = cw0 * 1.25, rows0 = Math.ceil(Ph / ch0 - .02);
+  const cols0 = 4, rows0 = 4, cw0 = Pw / cols0, ch0 = cw0 * 1.25;   // the last row may pass the frame a little; the shader trims it
   const cover = (x, y, w, h) => { // share of the cell covered by him, from the mask
     if (!mask) return 1; let s = 0, n = 0;
     for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
@@ -175,22 +138,14 @@ export function tiles(V, mask) {
 }
 // a tile's own place, flat and facing the viewer
 function tilePlace(o, T, V, dy, scale = 1) { o.p.set(X(V, T.cx), Y(V, T.cy + dy), 0); o.q.identity(); o.s = T.w * V.u * scale; }
-const flipQ = new Quaternion().setFromEuler(new Euler(0, Math.PI, 0));
-export const ABOUT = { hold: .2, wave: [.22, .7], close: [.72, .88] };
+export const ABOUT = { close: [.03, .17], wave: [.14, .6] };
 // i: instance (0..count-1). Cards i < N are the travelling cards; the rest are pieces.
 export function about(o, i, L, t, V) {
   const Ts = V.tiles; if (!Ts) return;
   const T = Ts.list[i]; if (!T) { o.s = 0; return; }
-  const dy = V.abY || 0, front = (L - ABOUT.wave[0]) / (ABOUT.wave[1] - ABOUT.wave[0]) * 1.3, w = clamp((front - T.d) / .3), flip = smooth(0, .75, w);
-  const close = smooth(ABOUT.close[0], ABOUT.close[1], L), breathe = 1 + .012 * Math.sin(t * 1.25) * (1 - flip);
-  tilePlace(o, T, V, dy, (.9 + .1 * close) * breathe);
-  o.p.y += Math.sin(t * 1.25) * .006 * (1 - flip); o.sq = close; o.lou = 1; o.clip = flip > .5 ? 0 : 1;
-  if (!T.fig) { // waits inside a figure tile, then slides out to its place as the wave passes
-    const A = Ts.list[T.parent]; const g = smooth(.1, 1, w);
-    o.p.set(X(V, A.cx + (T.cx - A.cx) * g), Y(V, A.cy + (T.cy - A.cy) * g + dy), -.02 * (1 - g)); o.s *= g; o.clip = 0;
-  }
-  q1.setFromEuler(e.set(0, Math.PI * flip, 0)); o.q.copy(q1);
-  if (flip >= 1) o.q.copy(flipQ);
+  const close = smooth(ABOUT.close[0], ABOUT.close[1], L);
+  tilePlace(o, T, V, V.abY || 0, .93 + .073 * close); o.p.y += Math.sin(t * 1.25) * .006 * (1 - close);
+  o.sq = close; o.lou = 1; o.clip = 1;
 }
 
 // ---------- contact: a slow, distant ring behind the heading ----------
@@ -204,10 +159,7 @@ export function far(o, i, t, V) {
 }
 
 export const FORMATIONS = {
-  hero(o, i, L, t, V) { heroStack(o, i, V); },
-  football(o, i, L, t, V) { roll(o, i, t, V); },
-  basketball(o, i, L, t, V) { wheels(o, i, t, V); },
-  volleyball(o, i, L, t, V) { net(o, i, t, V); },
+  work(o, i, L, t, V) { workStack(o, i, V); },
   editing(o, i, L, t, V) { editing(o, i, L, t, V); },
   about(o, i, L, t, V) { about(o, i, L, t, V); },
   contact(o, i, L, t, V) { far(o, i, t, V); },
@@ -229,37 +181,29 @@ function pathOf(key, V, make) {
   let p = PATHS.get(id); if (!p) { if (PATHS.size > 40) PATHS.clear(); p = new Path(catmull(make(V).map(a => new Vector3(...a)))); PATHS.set(id, p); }
   return p;
 }
-const at = (V, side, dx = 0, dy = 0, z = 0) => { const c = mid(V, photoHalf(V, side), z); return [c.x + dx, c.y + dy, z]; };
+const atLou = (V, dx = 0, dy = 0, z = 0) => { const c = mid(V, louBox(V), z); return [c.x + dx, c.y + dy, z]; };
 const OPT = { air: AIR, leave: .24, land: .3, turn: .2, grow: .5, fan: .85 };   // fan: a page turned towards the viewer, never edge-on
 const tA = pose(), tB = pose();
 export const TRANSITIONS = {
-  // the roll unrolls into the wheels
-  'football>basketball'(i, A, B, p, t, V, out) {
-    const path = pathOf('f>b', V, V => { const a = at(V, 'right', 0, -.6, 1.2), b = at(V, 'right', .55, 0, -1); return [a, [a[0] - .6, a[1] + 1, 2.4], [b[0] - 1.6, b[1] + .8, 1], b]; });
-    stream(out, N - 1 - (V.line ? V.line[i] : i), N, A, B, path, p, { ...OPT, leave: .3, land: .4 });
-  },
-  // the wheels open into the net
-  'basketball>volleyball'(i, A, B, p, t, V, out) {
-    const path = pathOf('b>v', V, V => { const a = at(V, 'right', .55, 0, -1), b = at(V, 'right', .6, 0, -1.2); return [a, [a[0] - 1.4, a[1] + 1.4, 1.6], [b[0] + .8, b[1] - .6, 1.2], b]; });
-    stream(out, i, N, A, B, path, p, { ...OPT, leave: .32, land: .42 });
-  },
-  // the net feeds its cards in one line into the program, like importing files
-  'volleyball>editing'(i, A, B, p, t, V, out) {
+  // the three cards of Selected work pour into the program, like importing files
+  'work>editing'(i, A, B, p, t, V, out) {
     const G = V.ed; if (!G) { out.p.copy(B.p); out.q.copy(B.q); out.s = B.s; out.m = 1; out.bend = 0; return; }
-    const path = pathOf('v>e', V, V => { const a = at(V, 'right', .2, .2, -1), vx = X(V, G.viewer.x + G.viewer.w / 2), vy = Y(V, G.viewer.y + G.viewer.h / 2);
-      return [a, [a[0] - 1.2, a[1] + 1.2, 1.8], [vx + 2, vy + 1.2, 1.6], [vx, vy + .3, .4]]; });
-    stream(out, i, N, A, B, path, p, { ...OPT, leave: .3, land: .45 });
+    const vx = X(V, G.viewer.x + G.viewer.w / 2), vy = Y(V, G.viewer.y + G.viewer.h / 2 + (V.edY || 0)), T = timing(i, N, .42), u = clamp((p * 1.02 - T.start) / T.dur), m = smooth(0, 1, u), q = 1 - m;
+    // dealt from the top of each pile, they join above the program, and every photo finds its cell
+    tA.p.set(A.p.x * .9 + vx * .1, A.p.y - .25, 1); tB.p.set(vx + (B.p.x - vx) * .5, vy + 1.1, 1.1);
+    out.p.set(0, 0, 0).addScaledVector(A.p, q * q * q).addScaledVector(tA.p, 3 * q * q * m).addScaledVector(tB.p, 3 * q * m * m).addScaledVector(B.p, m * m * m);
+    out.q.setFromEuler(e.set(.5 * Math.sin(Math.PI * m), (.35 - .35 * (i % 3)) * Math.sin(Math.PI * m), 0)); out.s = A.s + (B.s - A.s) * smooth(0, .8, u); out.m = m; out.bend = Math.sin(Math.PI * m) * .9;
   },
   // the finished photo leaves as a card, the thumbnails follow it, and they go to build Lourenço
   'editing>about'(i, A, B, p, t, V, out) {
     const k = i === SEL ? 0 : (i < SEL ? i : i - 1) + 1;
-    const path = pathOf('e>a', V, V => { const G = V.ed, vx = G ? X(V, G.viewer.x + G.viewer.w / 2) : -2, vy = G ? Y(V, G.viewer.y + G.viewer.h / 2) : 0, b = at(V, 'right', 0, 0, 0);
+    const path = pathOf('e>a', V, V => { const G = V.ed, vx = G ? X(V, G.viewer.x + G.viewer.w / 2) : -2, vy = G ? Y(V, G.viewer.y + G.viewer.h / 2) : 0, b = atLou(V);
       return [[vx, vy, .4], [vx + 1.5, vy + 1.2, 2.2], [b[0] - .6, b[1] + 1.2, 1.6], b]; });
     stream(out, k, N, A, B, path, p, { ...OPT, leave: .26, land: .5, grow: .2, mid: 1.7 });   // thumbnails grow to full cards in the air
   },
   // the portrait opens into cards again; they leave in line and form the distant ring
   'about>contact'(i, A, B, p, t, V, out) {
-    const path = pathOf('a>c', V, V => { const a = at(V, 'right', 0, 0, .2), b = new Vector3(); far(tB, 0, 0, V); b.copy(tB.p);
+    const path = pathOf('a>c', V, V => { const a = atLou(V, 0, 0, .2), b = new Vector3(); far(tB, 0, 0, V); b.copy(tB.p);
       return [a, [a[0] - .8, a[1] + 1.2, 2], [b.x + 2.4, b.y + .8, -3], [b.x + .6, b.y, b.z + 1.5]]; });
     stream(out, i, N, A, B, path, AC.P(p), { ...OPT, air: AC.air, leave: .3, land: .45 });
   },

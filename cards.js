@@ -1,6 +1,6 @@
 // One canvas, one draw call for all the cards (and the pieces of the portrait), one lens pass, then the paint.
 import * as THREE from './vendor/three.module.min.js';
-import { N, MAXP, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, AC } from './formations.js';
+import { N, MAXP, LOU, louBox, FORMATIONS, TRANSITIONS, SEL, pose, clamp, smooth, VH, tiles, AC } from './formations.js';
 import { streamArc } from './stream.js';
 import { Paint } from './paint.js';
 
@@ -34,7 +34,7 @@ void main(){
 const FRAG = `
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray uTex; uniform sampler2D uLou, uMask, uEdit, uBefore;
-uniform vec4 uCut; uniform vec2 uRes; uniform vec4 uEditMap; uniform float uEditRot, uEditGrade, uHasBefore; uniform vec3 uLens;
+uniform vec4 uCut; uniform vec2 uRes; uniform vec4 uEditMap; uniform float uEditRot, uEditGrade, uHasBefore; uniform vec3 uLens; uniform vec3 uPaper; uniform float uLight, uWave, uAsp; uniform vec2 uCam; uniform vec4 uFrame;
 in vec2 vUv; flat in float vLayer; in vec4 vA; in vec4 vB; in vec4 vR; in vec4 vC; out vec4 o;
 // the simulated "before": flat, a little dark, cooler, lifted blacks (config.js can give a real one)
 vec3 before(vec3 c){ float l=dot(c,vec3(.299,.587,.114)); vec3 f=mix(vec3(l),c,.55); f=(f-.5)*.7+.5; f*=vec3(.95,.99,1.04); return f*.9+.035; }
@@ -45,10 +45,11 @@ void main(){
   if(fc.x>uCut.x && fc.x<uCut.z && fc.y>uCut.y && fc.y<uCut.w) discard;
   vec2 uv=vUv; bool back=!gl_FrontFacing; if(back) uv.x=1.-uv.x;
   vec2 lu=vR.xy+uv*vR.zw;
-  if(vC.y>.5 && texture(uMask,lu).r<.5) discard;
+  // his photo arrives in one soft wave from the camera outwards; before it, only the silhouette exists
+  float wv=0.; bool him=true;
+  if(vC.x>.001){ vec2 dc=(lu-uCam)*vec2(uAsp,1.); wv=1.-smoothstep(uWave-.34,uWave,length(dc)); him=texture(uMask,lu).r>=.5; if(vC.y>.5){ if(!him && wv<.004) discard; if(fc.y>uFrame.w||fc.y<uFrame.y||fc.x<uFrame.x||fc.x>uFrame.z) discard; } }
   vec3 c;
-  if(back && vC.x>.5) c=texture(uLou,lu,-.6).rgb;
-  else if(vC.w>.5){
+  if(vC.w>.5){
     // the photo being edited: full resolution, levelled and tightened inside its frame
     vec2 q=uv-.5; q.y*=1.25; float cs=cos(uEditRot), sn=sin(uEditRot); q=mat2(cs,-sn,sn,cs)*q; q.y/=1.25; q=q/vB.y+.5;
     vec3 aft=texture(uEdit,editUV(q)).rgb;
@@ -73,7 +74,8 @@ void main(){
   else c=texture(uTex,vec3(uv.x,1.-uv.y,vLayer),vA.y-.35).rgb;
   // a mark from the pick: a white tab in the corner
   if(vB.x>.01){ vec2 mk=(uv-vec2(.86,.92))*vec2(1.,1.25); float dm=length(mk); c=mix(c,vec3(1.),smoothstep(.07,.06,dm)*vB.x); }
-  c*=1.-vA.w*.82;
+  if(vC.x>.001){ vec3 l=texture(uLou,lu,-.6).rgb; c=mix(!him&&vC.y>.5?uPaper:c,l,wv*vC.x); }
+  c=mix(c,mix(vec3(0.),uPaper,uLight),vA.w*.82);      // set aside: fades into the ground
   o=vec4(c*vB.z,1.);
 }`;
 // The lens: sharp in the middle, prism towards the edge, stronger the faster you move
@@ -104,7 +106,8 @@ export class Cards {
     this.m0 = A('aM0'); this.m1 = A('aM1'); this.m2 = A('aM2'); this.a = A('aA'); this.b = A('aB'); this.rr = A('aR'); this.c = A('aC');
     this.U = { uTex: { value: null }, uLou: { value: null }, uMask: { value: null }, uEdit: { value: null }, uBefore: { value: null }, uHasBefore: { value: 0 },
       uCut: { value: new THREE.Vector4(-1, -1, -1, -1) }, uRes: { value: new THREE.Vector2(1, 1) }, uEditMap: { value: new THREE.Vector4(1, 0, 1, 0) },
-      uEditRot: { value: 0 }, uEditGrade: { value: 0 }, uLens: { value: new THREE.Vector3() } };
+      uEditRot: { value: 0 }, uEditGrade: { value: 0 }, uLens: { value: new THREE.Vector3() },
+      uPaper: { value: new THREE.Vector3(1, 1, 1) }, uLight: { value: 1 }, uWave: { value: 0 }, uAsp: { value: .6 }, uCam: { value: new THREE.Vector2(.2, .4) }, uFrame: { value: new THREE.Vector4() } };
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: this.U });
     const mesh = new THREE.Mesh(g, this.mat); mesh.frustumCulled = false; this.scene.add(mesh);
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: small ? 2 : 4, type: THREE.UnsignedByteType });
@@ -180,7 +183,7 @@ export class Cards {
           e.copy(out.p); q.copy(out.q); sc = out.s; m = out.m; bend = out.bend;
           dim += (B.dim - dim) * m;
         }
-        sq = A.sq + (B.sq - A.sq) * (p > 0 ? m : 0); lou = m > .5 ? B.lou : A.lou; clip = m > .5 ? B.clip : A.clip; mark = A.mark * (1 - m) + B.mark * m;
+        sq = A.sq + (B.sq - A.sq) * (p > 0 ? m : 0); lou = A.lou + (B.lou - A.lou) * smooth(.15, .6, m); clip = m > .5 ? B.clip : A.clip; mark = A.mark * (1 - m) + B.mark * m;
         c.mm = m;
       } else {
         // a piece of the portrait: it rides inside its card until the card lands, then splits off to its own place
@@ -221,14 +224,16 @@ export class Cards {
     for (const x of [this.m0, this.m1, this.m2, this.a, this.b, this.rr, this.c]) { x.needsUpdate = true; x.addUpdateRange?.(0, count * 4); }
     // the edit
     const E = st.edit; if (E) { this.U.uEditRot.value = E.rot; this.U.uEditGrade.value = E.grade; this.U.uLens.value.set(E.lens[0], E.lens[1], E.lens[2]); }
+    this.U.uWave.value = st.wave ?? 0; this.U.uLight.value = b === 'contact' ? 1 - smooth(.25, .8, p) : a === 'contact' ? 0 : 1; this.U.uCam.value.set(LOU.cam[0] / LOU.w, 1 - LOU.cam[1] / LOU.h); this.U.uAsp.value = LOU.w / LOU.h;
+    { const F = louBox(V), o = V.abY || 0, dp = this.dpr; this.U.uFrame.value.set(F.x0 * dp, (F.y0 + o) * dp, F.x1 * dp, (F.y1 + o) * dp); }
     // the cut: the text half of a split section, in device px
     const C = st.cut, d = this.dpr; if (C) this.U.uCut.value.set(C.x0 * d, C.y0 * d, C.x1 * d, C.y1 * d); else this.U.uCut.value.set(-1, -1, -1, -1);
     // camera: a little parallax from the pointer, none where shapes must sit exactly on the page
-    const calmShape = x => x === 'editing' || x === 'about' || x === 'hero';
+    const calmShape = x => x === 'editing' || x === 'about' || x === 'work';
     const still = calmShape(a) && (p === 0 || calmShape(b)) ? 0 : .6;
     this.cx = (this.cx ?? 0) + (this.mx * .4 * still - (this.cx ?? 0)) * k * .4; this.cy = (this.cy ?? 0) + (this.my * .25 * still - (this.cy ?? 0)) * k * .4;
     this.cam.position.set(this.cx, this.cy, 10); this.cam.lookAt(this.cx * .5, this.cy * .5, 0); this.cam.updateMatrixWorld();
-    const calmAt = x => x === 'editing' || x === 'about', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
+    const calmAt = x => x === 'editing' || x === 'about' || x === 'work', calm = Math.max(calmAt(a) ? 1 - smooth(0, .4, p) : 0, calmAt(b) ? smooth(.6, 1, p) : 0);
     this.lens.uniforms.uBase.value = (this.small ? .04 : .055) * (1 - calm);
     this.lens.uniforms.uV.value = Math.min(.26, Math.abs(this.vel) * .1);
     this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.post, this.ortho);

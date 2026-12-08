@@ -41,7 +41,7 @@
 </div>
 
 <main>
-  <section class="hero" id="top" data-scene="hero">
+  <section class="hero" id="top" data-scene="work">
     <div class="stage hero-stage">
       <div class="hero-photo hero-back">
         <div class="slide"><img class="hero-img" src="photos/full/38.jpg" alt="" fetchpriority="high" decoding="async"></div>
@@ -78,20 +78,7 @@
       <h2 class="rb-vh">We are built for big games</h2>
       <div class="rb-title"><h2>Selected work</h2>
         <svg class="rb-stroke" viewBox="0 0 400 26" aria-hidden="true"><mask id="rb-draw"><path d="M-6 14H406" pathLength="1" fill="none" stroke="#fff" stroke-width="30" stroke-dasharray="1 1" stroke-dashoffset="0"/></mask><path mask="url(#rb-draw)" d="M3 17.5C62 9.5 168 4.2 262 4.6c52 .2 98 2 134 5.6 2.4.3 2 2.300-.4 2.300C352 11.700 306 11.600 258 12.500 168 14.200 78 18 8 23.400c-5 .4-8.600-5.300-5-5.900Z"/></svg></div>
-      <p class="rb-tag">Football</p><p class="rb-tag">Basketball</p><p class="rb-tag">Volleyball</p>
-    </div>
-  </section>
-
-  <section class="work" id="work" data-scene="football,basketball,volleyball">
-    <div class="stage">
-      <div class="panel panel-paint panel-left">
-        <h2 class="vh">Work</h2>
-        <ol class="sports">
-          <li data-sport="football"><button type="button" class="sport-name" style="--wd:93">Football</button><p class="sport-line">Game days on the blue turf. The hit, the catch, and the look through the visor just before.</p></li>
-          <li data-sport="basketball"><button type="button" class="sport-name" style="--wd:75">Basketball</button><p class="sport-line">From the practice dunk to the contested shot, and the faces in between.</p></li>
-          <li data-sport="volleyball"><button type="button" class="sport-name" style="--wd:82">Volleyball</button><p class="sport-line">Right at the net, where a point turns in half a second.</p></li>
-        </ol>
-      </div>
+      <button type="button" class="rb-tag" data-sport="football" aria-label="Football: open the photos">Football</button><button type="button" class="rb-tag" data-sport="basketball" aria-label="Basketball: open the photos">Basketball</button><button type="button" class="rb-tag" data-sport="volleyball" aria-label="Volleyball: open the photos">Volleyball</button>
     </div>
   </section>
 
@@ -104,18 +91,18 @@
         <span class="click"></span>
       </div>
       <ol class="steps">
-        <li><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
-        <li><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
-        <li><h3>Color</h3><p>An edit with its own identity. You should recognise it before you see the name.</p></li>
+        <li><span class="num" aria-hidden="true">01</span><h3>Pick</h3><p>Hundreds of frames go in. Very few come out.</p></li>
+        <li><span class="num" aria-hidden="true">02</span><h3>Crop</h3><p>Level it, tighten it, and let the player own the frame.</p></li>
+        <li><span class="num" aria-hidden="true">03</span><h3>Color</h3><p>An edit with its own identity. You should recognise it before you see the name.</p></li>
       </ol>
     </div>
   </section>
 
   <section class="about" id="about" data-scene="about">
     <div class="stage">
-      <div class="panel panel-light panel-left">
+      <div class="panel panel-left about-text">
         <div class="panel-in about-in">
-          <h2 class="about-h">Lourenço <br>Duarte <br>Fernandes</h2>
+          <h2 class="about-h">Lourenço <br>Duarte Fernandes</h2>
           <p>I'm from Lisbon, Portugal, and I'm based in Connecticut. I grew up photographing landscapes, city streets and my friends. Then I pointed the camera at sports, and it quickly became my favorite thing to shoot.</p>
           <p>I work in the Athletics Media Department at the University of New Haven as a Creative Content Intern, covering basketball, football, volleyball, and track and field.</p>
           <p>I look for emotion and the little details that go unnoticed. I want whoever sees my photos to feel like they were there.</p>
@@ -146,6 +133,8 @@
     </div>
   </section>
 </main>
+
+<div class="ground" aria-hidden="true"></div>
 
 <div class="editor" aria-hidden="true">
   <div class="ed-win">

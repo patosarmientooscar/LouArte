@@ -22,7 +22,8 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Anton (one weight, capitals, never fake bold) for the logo and headings; Sofia Sans Extra Condensed for lighter titles (600) and all text (400-500), 22-24 px on desktop, 20 on a phone. Not Inter, Roboto or Arial.
 - Hero: "Built for the moment" in the exact middle, the photo behind it and the player cut out in front of it; at most about two letters hidden.
 - "How we work" is the ribbon sequence (ring, ribbon, wall with the presentation and Ideate / Create / Deliver, carousel with "We are built for big games", river, three streams, three cards under "Selected work"). It replaces the floor, the deck and the earlier How we work. The signature section is gone.
-- Split sections: a solid text half against a full-bleed photo half, a hard vertical line between them (photos on top 52% on a phone).
-- Sentence case in text; headings set in capitals by the font styling. No labels above headings, no numbered sections, no arrows in buttons, no emoji.
+- No black sports section: Editing follows Selected work directly. Editing is white, small and thin: the program on the left, a plain list 01 Pick, 02 Crop, 03 Color on the right, the current step dark and the others grey (numbers belong only here: it is a real sequence).
+- About is white and small: text on the left, a framed portrait on the right; the silhouette made of photos turns straight into his picture.
+- Sentence case in text; headings set in capitals by the font styling. No labels above headings, no other numbered sections, no arrows in buttons, no emoji.
 - Navigation: a solid white bar, full width, 84 px (64 on a phone), no shadow or rounding; LouArte on the left at a fixed size.
-- Sport paint colours only in the paint strokes: football #0a5bd3 + white, basketball #f2601d + deep burnt orange, volleyball #ffb81c + royal blue.
+- Paint only behind the Contact heading: #0a5bd3, #f2601d, #ffb81c.

@@ -17,12 +17,12 @@ export const SET = {
   gapX: 1.1, gapZ: 1.36,
   tip: 5.5,            // how many cards are between standing in the ring and lying on the floor
   turn: .5,            // ring speed at rest, cards per second (36 / .5 = 72 s for a full turn)
-  drift: .09,          // wall speed at rest, cards per second
+  drift: .16,          // wall speed at rest, cards per second; every row moves the opposite way to the next
   carousel: 10,
   // the scroll, in screens
   feed: [.45, 3.2], camera: [1.35, 3.2], cut: [2.9, 3.4],
-  steps: [3.25, 4.45, 6.2, 6.7],         // how we work: in from, in to, out from, out to
-  open: [6.55, 6.95], exit: [6.75, 8.3],
+  steps: [3.25, 4.45],                   // how we work: in from, in to. It leaves in one piece with the white half (open)
+  open: [6.05, 6.9], exit: [6.75, 8.3],
   pass: [7.95, 10.5],                    // the big heading crosses the carousel
   river: [10.3, 13.7],                   // river, three streams, three cards
   work: [13.35, 13.95], total: 14.4,
@@ -73,6 +73,13 @@ void main(){ if(vUv.x>uCut.x||vUv.y<uCut.y){o=vec4(uG,1.);return;}              
   vec3 paper=mix(c.rgb,vec3(.067),m);                                                        // on the background: black
   o=vec4(mix(paper,photo,on),1.); }`;
 
+// Selected work: the three cards fill what the title leaves free. In px: width, distance between centres, centre of the middle card
+export function workCards(root) {
+  const stage = root.querySelector('.rb-stage'), title = root.querySelector('.rb-title'), W = stage.clientWidth, H = stage.clientHeight, tall = W < 761, top = title.offsetTop + title.offsetHeight + (tall ? 14 : 20), free = H - top - (tall ? 20 : 64);
+  const k = tall ? Math.min(W * .5, (free - 28) / 3.75) : Math.min(H * .46, W * .262, free / 1.25);
+  return { k, dx: tall ? 0 : k * 1.12, dy: tall ? k * 1.25 + 14 : 0, y: top + free / 2 };
+}
+
 export async function mountRibbon(root, { photos, settings = {} }) {
   const S = { ...SET, ...settings }, N = S.cols * S.rows, P = photos.length;
   const $ = s => root.querySelector(s), stage = $('.rb-stage'), title0 = 0, tags = [...root.querySelectorAll('.rb-tag')], stroke = $('.rb-stroke mask path');
@@ -83,9 +90,9 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   r.outputColorSpace = THREE.LinearSRGBColorSpace; 
 
   /* text blocks: headings split into letters, words never break */
-  const blocks = [['.rb-steps', S.steps], ['.rb-title', [...S.work, 99, 100]]].map(([sel, t]) => { const el = $(sel), h = el.querySelector('h2'), label = h.textContent.trim();
+  const blocks = [['.rb-steps', [...S.steps, S.open[1], S.open[1], 1]], ['.rb-title', [...S.work, 99, 100]]].map(([sel, t]) => { const el = $(sel), h = el.querySelector('h2'), label = h.textContent.trim();
     h.innerHTML = `<span class="rb-vh">${label}</span><span aria-hidden="true">${label.split(' ').map(w => `<u>${[...w].map(c => `<i>${c}</i>`).join('')}</u>`).join(' ')}</span>`;
-    return { el, t, letters: [...h.querySelectorAll('i')], lines: [...el.querySelectorAll('[data-line]')] }; });
+    return { el, t, slides: !!t[4], letters: [...h.querySelectorAll('i')], lines: [...el.querySelectorAll('[data-line]')] }; });
   root.style.height = `calc(${S.total} * 100vh + 100vh)`;
 
   /* photos into one texture array */
@@ -96,7 +103,7 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   const cam = new THREE.PerspectiveCamera(35, 1, .1, 80), scene = new THREE.Scene(), g = cardGeometry(N);
   const attr = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
   const M = [attr('aM0', 4), attr('aM1', 4), attr('aM2', 4)], A = attr('aA', 4), B = attr('aB', 2);
-  const ground = new THREE.Color(getComputedStyle(root).getPropertyValue('--ground').trim() || '#f4f4f5').convertLinearToSRGB();
+  const ground = new THREE.Color(getComputedStyle(root).getPropertyValue('--ground').trim() || '#fff').convertLinearToSRGB();
   r.setClearColor(ground, 0);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uT: { value: tex }, uG: { value: new V3(ground.r, ground.g, ground.b) } } })); mesh.frustumCulled = false; scene.add(mesh);
   const rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4 });
@@ -109,8 +116,8 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   wc.width = Math.ceil(tw + 60); wc.height = Math.ceil(fs * 1.02); wx.fillStyle = '#000'; wx.fillRect(0, 0, wc.width, wc.height); wx.font = `400 ${fs}px Anton`; wx.fillStyle = '#fff'; wx.textBaseline = 'alphabetic'; const mt = wx.measureText(S.heading); wx.fillText(S.heading, 30, (wc.height + mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2);
   const wt = new THREE.CanvasTexture(wc); wt.generateMipmaps = true; wt.minFilter = THREE.LinearMipmapLinearFilter; wt.anisotropy = 4; lens.uniforms.uW.value = wt; const wordAspect = wc.width / wc.height;
 
-  let w = 1, hgt = 1, tall = false;
-  function size() { w = stage.clientWidth; hgt = stage.clientHeight; tall = w < 761; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * hgt))); r.setPixelRatio(d); r.setSize(w, hgt, false); rt.setSize(Math.round(w * d), Math.round(hgt * d)); lens.uniforms.uR.value.set(w, hgt); cam.aspect = w / hgt; cam.updateProjectionMatrix(); }
+  let w = 1, hgt = 1, tall = false, sp_ = null;
+  function size() { sp_ = null; w = stage.clientWidth; hgt = stage.clientHeight; tall = w < 761; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * hgt))); r.setPixelRatio(d); r.setSize(w, hgt, false); rt.setSize(Math.round(w * d), Math.round(hgt * d)); lens.uniforms.uR.value.set(w, hgt); cam.aspect = w / hgt; cam.updateProjectionMatrix(); }
   new ResizeObserver(size).observe(stage); size();
 
   /* ---- the world: the ring stands on the floor, the wall lies behind it to the left ---- */
@@ -135,7 +142,10 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   }
 
   // cards that become the carousel: a diagonal from the far right to the middle, in leaving order
-  const picks = []; for (let i = 0; i < S.carousel; i++) picks.push((S.rows - 1 - Math.floor(i / 2)) * S.cols - (i % 2));
+  const picks = []; for (let i = 0; i < S.carousel; i++) picks.push(i);
+  // the two cards nearest the right edge of each row, wherever the rows have stopped
+  function choose(f, d) { const at = []; for (let j = 0; j < N; j++) { const qn = j - f, row = Math.floor(qn / S.cols), col = qn - row * S.cols, c2 = (((col + (row & 1 ? 1 : -1) * d) % S.cols) + S.cols) % S.cols; if (c2 < S.cols - .2) at.push([row, c2, j]); }
+    const out = []; for (let r = S.rows - 2; out.length < S.carousel; r--) out.push(...at.filter(x => x[0] === r).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[2])); picks.splice(0, picks.length, ...out.slice(0, S.carousel)); }
   const order = j => picks.indexOf(j);
 
   /* ---- after the wall everything is placed as seen from the camera, which no longer moves ---- */
@@ -144,12 +154,12 @@ export async function mountRibbon(root, { photos, settings = {} }) {
 
   // Photo list order is football, basketball, volleyball, football... so photo % 3 is the stream
   const PER = 18, GAP = 1.62, RUN = 18, RISE = 5, HEAD = 11, lane = new Int8Array(N).fill(-1), rank = new Int8Array(N), topOf = new Uint8Array(N); let sortedFor = null;
-  function sortStreams(shift) {
-    sortedFor = shift; lane.fill(-1); topOf.fill(0); const ph = j => (((j + shift) % P) + P) % P, all = [...picks, ...Array.from({ length: N }, (_, j) => j).filter(j => !picks.includes(j))];
+  function sortStreams(shift, key) {
+    sortedFor = key; lane.fill(-1); topOf.fill(0); const ph = j => (((j + shift) % P) + P) % P, all = [...picks, ...Array.from({ length: N }, (_, j) => j).filter(j => !picks.includes(j))];
     for (let l = 0; l < 3; l++) { const mine = all.filter(j => ph(j) % 3 === l), hero = mine.filter(j => !picks.includes(j)).reverse().find(j => ph(j) === S.heroes[l]), list = [...mine.filter(j => j !== hero).slice(0, PER - 1), hero]; list.forEach((j, i) => { lane[j] = l; rank[j] = i; }); topOf[hero] = 1; }
   }
   const TILT = .62, sT = Math.sin(TILT), cT = Math.cos(TILT), hash = i => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-  const spread = () => { const vw = VH * cam.aspect; return tall ? { k: Math.min(1.14, VH * .222), x: 0, dy: VH * .292, y: -VH * .035 } : { k: Math.min(VH * .46, vw * .262), x: 0, gap: 1.12, y: -VH * .055 }; };
+  const spread = () => sp_ ||= (c => ({ k: c.k / hgt * VH, gap: c.dx / c.k, dy: c.dy / hgt * VH, y: (.5 - c.y / hgt) * VH }))(workCards(root));
   const bedX = (v, l, D) => { const amp = tall ? .5 : Math.min(2.5, VH * cam.aspect * .24); return amp * Math.sin(v * 6.6 + .5) * (1 - sm(.5, .86, v)) + (l - 1) * mix(tall ? .64 : 1.08, D, sm(.48, .96, v)); };
   function flow(j, s) {
     const l = lane[j], i = rank[j], sp = spread(), F = clamp((s - S.river[0]) / (S.river[1] - S.river[0])), fed = (PER * GAP + RUN + RISE - HEAD + 1) * mix(F, sm(0, 1, F), .6);
@@ -165,7 +175,8 @@ export async function mountRibbon(root, { photos, settings = {} }) {
     rp.applyMatrix4(cam.matrixWorld); rq.premultiply(cam.quaternion); return { k, page };
   }
 
-  let belt = 0, spin = 0, last = 0, vel = 0, lastS = 0;
+  const leave = s => sm5(S.open[0], S.open[1], s);
+  let wall = 0, laid = 0, belt = 0, spin = 0, last = 0, vel = 0, lastS = 0;
   function frame(ms) {
     requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || 0); last = ms;
     const box = root.getBoundingClientRect(); if (box.bottom < -50 || box.top > innerHeight + 50) return;
@@ -173,26 +184,27 @@ export async function mountRibbon(root, { photos, settings = {} }) {
   }
   function draw(s, dt) {
     vel += ((s - lastS) / Math.max(dt, .008) - vel) * Math.min(1, dt * 6); lastS = s; const speed = Math.abs(vel) / 7;
-    const settle = sm(S.feed[0], S.feed[0] + .35, s), hold = 1 - sm(S.open[0], S.exit[0], s), rate = mix(S.turn, S.drift, settle) * (1 + clamp(speed * 3, 0, .5)) * hold;
-    belt += rate * dt; spin += dt * .32 * (1 - sm(S.river[0] - .25, S.river[0] + .1, s));
-    const glide = belt + 1.6 * sm(S.steps[0] + .4, S.steps[2], s), shift = Math.floor(glide), f = glide - shift;   // the wall also moves a little with the scroll
-    if (shift !== sortedFor) sortStreams(shift);
+    const settle = sm(S.feed[0], S.feed[0] + .35, s), hold = 1 - sm(S.open[0], S.exit[0], s), push = 1 + clamp(speed * 3, 0, .5); laid = sm(S.cut[0] - .25, S.cut[1] + .1, s);
+    belt += mix(S.turn, .09, settle) * push * (1 - laid) * dt; spin += dt * .32 * (1 - sm(S.river[0] - .25, S.river[0] + .1, s));
+    if (laid <= 0) wall = 0; else wall += S.drift * push * laid * hold * dt;                        // by time
+    const row2 = (wall + 1.8 * sm(S.steps[0] + .4, S.open[0] + .4, s)) * laid;                       // and a little with the scroll
+    const shift = Math.floor(belt), f = belt - shift, key = shift + '|' + row2.toFixed(3); if (s > S.exit[0] && key !== sortedFor) { choose(f, row2); sortStreams(shift, key); }
     const F = clamp((s - S.feed[0]) / (S.feed[1] - S.feed[0])), fed = (N + S.tip + S.cols + 1) * (F < .5 ? mix(F, 2 * F * F, .45) : 1 - mix(1 - F, 2 * (1 - F) * (1 - F), .45));
     const rad = mix(1.24, 1.75, sm(.4, 1.77, s)), open = sm(S.exit[0], S.exit[0] + .85, s), gone = sm(S.exit[0] + .5, S.exit[1] - .3, s);
     camera(s);
     const vh = 2 * 8.1 * Math.tan(17.5 * Math.PI / 180);
 
     for (let j = 0; j < N; j++) {
-      const qn = j - f, a = qn - fed; let k = 1, curl = 0, page = 0, blur = 0, fade = 0; const row = Math.floor(qn / S.cols), col = qn - row * S.cols;
+      const qn = j - f, a = qn - fed; let k = 1, curl = 0, page = 0, blur = 0, fade = 0; const row = Math.floor(qn / S.cols), col = qn - row * S.cols, lane2 = laid > 0 ? (((col + (row & 1 ? 1 : -1) * row2) % S.cols) + S.cols) % S.cols : col;
       if (a >= -1) {                                            // standing in the ring
         ringPose(a, rad, p, q); k = a > S.ring - 1 ? (1 - sm(S.ring - 1, S.ring - .4, a)) * clamp(fed) : 1; curl = .32; blur = .34;
       } else {                                                  // on the ribbon, or already lying down
         const trip = S.tip + S.cols - col, go = softmin(-1 - a, trip, 2.4), z = zFar + row * S.gapZ;
         const moving = clamp((trip - go) / 3.2);
         if (go < S.tip) { const u = Math.max(0, go / S.tip), v = u * u * (3 - 2 * u); ringPose(-1, rad, p0, q0); p3.set(xR, .02, z); p1.copy(p0); p1.y += 1.0; p1.x += .55; p1.z -= .5; p2.copy(p3); p2.x += 1.5; p2.y += .95; bez(u, p); q.copy(q0).slerp(q1.setFromEuler(e.set(-Math.PI / 2, 0, 0)), sm(.05, 1, v)); page = .5 * Math.sin(Math.PI * u) + .3 * u; curl = .32 * (1 - u); blur = .34 * (1 - u); }
-        else { p.set(xR - (go - S.tip) * S.gapX, .02, z); q.copy(lying); page = .3 * moving; }
+        else { p.set(xR - (go - S.tip) * S.gapX + (lane2 - col) * S.gapX, .02, z); q.copy(lying); page = .3 * moving; }
         const wave = moving * sm(S.tip * .5, S.tip * 1.4, go); p.y += wave * (.2 + .16 * Math.sin(go * 1.25 + row)); q.multiply(qa.setFromEuler(e.set(wave * .22 * Math.cos(go * 1.25 + row), wave * .16 * Math.sin(go * .9), 0)));
-        k = sm(.02, .16, col) * (1 - sm(S.cols - .14, S.cols - .02, col));
+        k = sm(.02, .16, lane2) * (1 - sm(S.cols - .14, S.cols - .02, lane2));
       }
 
       if (s > S.exit[0]) {                                      // leaving: a few stand up and become the carousel, the rest shrink away
@@ -214,21 +226,22 @@ export async function mountRibbon(root, { photos, settings = {} }) {
       A.array[i] = (((j + shift) * 1) % P + P) % P; A.array[i + 1] = blur; A.array[i + 2] = curl; A.array[i + 3] = fade; B.array[j * 2] = 0; B.array[j * 2 + 1] = page;
     }
     for (const x of [...M, A, B]) x.needsUpdate = true;
-    const wall = sm(S.camera[0] + .12, S.camera[1], s) * (1 - open); lens.uniforms.uC.value.set(tall ? .5 : mix(.5, .27, wall), tall ? mix(.5, .72, wall) : .5);
+    const beside = sm(S.camera[0] + .12, S.camera[1], s) * (1 - open); lens.uniforms.uC.value.set(tall ? .5 : mix(.5, .27, beside), tall ? mix(.5, .72, beside) : .5);
     lens.uniforms.uK.value = (.05 + Math.min(.04, speed * .25)) * (1 - sm(S.river[1] - .6, S.river[1] + .1, s));   // the three cards end sharp
     const pa = clamp((s - S.pass[0]) / (S.pass[1] - S.pass[0])), wh = tall ? .125 : .29, ww = wh * wordAspect * hgt / w, on = pa > 0 && pa < 1 ? 1 : 0;
     lens.uniforms.uTx.value.set(mix(1.02, -ww - .02, pa), ww, wh, on); lens.uniforms.uDim.value = .46 * sm(0, .1, pa) * (1 - sm(.9, 1, pa));
-    const c1 = sm(S.cut[0], S.cut[1], s), c2 = sm(S.open[0], S.open[1], s); lens.uniforms.uCut.value.set(tall ? 2 : mix(1.02, .5, c1) + c2 * .55, tall ? mix(-.02, .5, c1) - c2 * .55 : -1);
+    const c1 = sm(S.cut[0], S.cut[1], s), c2 = leave(s); lens.uniforms.uCut.value.set(tall ? 2 : mix(1.02, .5, c1) + c2 * .55, tall ? mix(-.02, .5, c1) - c2 * .55 : -1);
     r.setRenderTarget(rt); r.clear(); r.render(scene, cam); r.setRenderTarget(null); r.render(post, flat); words(s);
   }
   function words(s) {
-    for (const B_ of blocks) { const [i0, i1, o0, o1] = B_.t, on = s > i0 - .03 && s < o1 + .03; B_.el.style.visibility = on ? 'visible' : 'hidden'; if (!on) continue;
-      const I = clamp((s - i0) / (i1 - i0)), O = clamp((s - o0) / (o1 - o0)), n = B_.letters.length, m = B_.lines.length;
+    for (const B_ of blocks) { const [i0, i1, o0, o1] = B_.t, on = s > i0 - .03 && s < o1 + (B_.slides ? 0 : .03); B_.el.style.visibility = on ? 'visible' : 'hidden'; if (!on) continue;
+      if (B_.slides) { const out = leave(s) * .55; B_.el.style.translate = tall ? `0 ${(out * hgt).toFixed(1)}px` : `${(out * w).toFixed(1)}px 0`; }
+      const I = clamp((s - i0) / (i1 - i0)), O = B_.slides ? 0 : clamp((s - o0) / (o1 - o0)), n = B_.letters.length, m = B_.lines.length;
       B_.letters.forEach((l, i) => { const a = sm(0, 1, (I * 1.65 - i / n * .75) / .4), b = sm(0, 1, (O * 1.5 - (1 - (i + 1) / n) * .7 - .3) / .45), v = a * (1 - b), d = 1 - v; l.style.opacity = v.toFixed(3); l.style.transform = `translate3d(0,${(d * .42).toFixed(3)}em,0) scaleY(${(1 + d * .22).toFixed(3)}) skewY(${(d * 5).toFixed(2)}deg)`; });
       B_.lines.forEach((l, i) => { const a = sm(0, 1, (I - .42 - i * .36 / m) / .22), b = sm(0, 1, (O - (m - 1 - i) * .08) / .24), v = a * (1 - b); l.style.opacity = v.toFixed(3); l.style.clipPath = `inset(-4% -4% ${((1 - v) * 104 - 4).toFixed(1)}% -4%)`; l.style.transform = `translate3d(0,${((1 - v) * 14).toFixed(1)}px,0)`; }); }
     stroke.style.strokeDashoffset = (1 - sm(S.work[0] + .22, S.work[1] + .1, s)).toFixed(4);
     const v = sm(S.work[0] + .2, S.work[1], s), sp = spread(), px = hgt / VH;
-    tags.forEach((t, l) => { const a = sm(0, 1, (v * 1.5 - l * .25)); t.style.visibility = a > 0 ? 'visible' : 'hidden'; t.style.opacity = a.toFixed(3);
+    tags.forEach((t, l) => { t.style.setProperty('--cw', (sp.k * px).toFixed(1) + 'px'); const a = sm(0, 1, (v * 1.5 - l * .25)); t.style.visibility = a > 0 ? 'visible' : 'hidden'; t.style.opacity = a.toFixed(3);
       const x = tall ? w / 2 + sp.k * px * .5 + 14 : w / 2 + (l - 1) * sp.k * sp.gap * px - sp.k * px / 2, y = tall ? hgt / 2 - (sp.y + (1 - l) * sp.dy) * px - 14 : hgt / 2 - (sp.y - sp.k * .625) * px + 12; t.style.transform = `translate3d(${x.toFixed(1)}px,${(y + (1 - a) * 12).toFixed(1)}px,0)`; });
   }
   requestAnimationFrame(frame);
