@@ -7,6 +7,7 @@
 /* the text beside the photos: one claim, one line, three steps, who trusts him. Nothing else */
 .rb-steps{position:absolute;left:58.5%;right:max(5.2%,74px);top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:84px 0 clamp(96px,15vh,150px)}
 .rb-text h2{margin:0;font:400 clamp(44px,min(5.3vw,10.4vh),104px)/.96 Anton,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.002em}
+.rb-gold{color:#b47a10;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 46%,rgba(70,38,0,.26)),linear-gradient(102deg,#a86a08 0%,#d99a1c 16%,#f6c945 32%,#dfa022 48%,#a9690a 64%,#e0a324 82%,#f3c23c 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .rb-lead{margin:.85em 0 0;font-size:clamp(22px,1.9vw,32px);line-height:1.18;font-weight:450}
 .rb-list{list-style:none;margin:clamp(24px,4.6vh,46px) 0 0;padding:0;display:grid;gap:clamp(9px,1.5vh,15px);font-size:clamp(19px,1.5vw,25px);line-height:1.2}
 .rb-list li{display:grid;grid-template-columns:5.2em 1fr;align-items:baseline}.rb-list b{font-weight:650;font-size:1.14em}.rb-list span{color:#55555a}
