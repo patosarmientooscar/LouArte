@@ -247,12 +247,14 @@ async function run() {
     }
     hc.globalCompositeOperation = 'source-over';
   }
+  let edMemo = "";
   function measureEditor() {
-    ed.style.transform = 'none'; const v = edView.getBoundingClientRect(), s = edStrip.getBoundingClientRect();
+    edMemo = ""; ed.style.transform = 'none'; const v = edView.getBoundingClientRect(), s = edStrip.getBoundingClientRect();
     V.ed = { viewer: { x: v.x, y: v.y, w: v.width, h: v.height }, strip: { x: s.x, y: s.y, w: s.width, h: s.height } }; V.edKey = [v.x, v.y, v.width, v.height].map(Math.round).join();
   }
   let edStage = -1, cardW = 0;
   function editor(L, top) {
+    const memo = L.toFixed(5) + "|" + top.toFixed(1) + "|" + V.edKey; if (memo === edMemo) return; edMemo = memo;   // nothing moved: leave the DOM alone
     ed.style.transform = `translate3d(0,${top.toFixed(1)}px,0)`; ed.style.visibility = top > innerHeight || top < -innerHeight ? 'hidden' : '';
     const stage = L < PICK.open[1] ? 0 : L < PICK.color[0] - .02 ? 1 : 2;
     if (stage !== edStage) { edStage = stage; modes.forEach((m, i) => m.classList.toggle('on', i === stage)); tools.forEach((t, i) => t.classList.toggle('on', i === stage)); }

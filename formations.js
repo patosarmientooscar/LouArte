@@ -99,7 +99,7 @@ export function deck(o, i, t, V, cross = 0, cy = null, sc = 1) {
   const m = V.stack, k = V.line ? V.line[i] : i, depth = N - 1 - k, s = (m ? 1.55 : 2.5) * sc;
   const a = mid(V, photoHalf(V, 'left')).clone(), b = mid(V, photoHalf(V, 'right')).clone(), c = a.lerp(b, cross);
   if (cy !== null) c.y = Y(V, cy);
-  if (!m) { c.x += .4 * sc; c.y -= 1.05 * sc; }     // the fan leans up and left from its pivot: centre what you see, below the bar
+  if (!m) { c.x += .4 * sc; c.y -= 1.05 * sc; } else c.y -= .55 * sc;     // the fan leans up and left from its pivot: centre what you see, below the bar
   const open = (1 + .12 * Math.sin(t * .5)) * (m ? .05 : .055), ang = Math.min(depth, 11) * open - .1;
   const hgt = s * 1.25 * .62;  // the fan turns around a point below the middle, like cards held in a hand
   o.p.set(c.x - Math.sin(ang) * hgt - depth * .004, c.y - hgt * .55 + Math.cos(ang) * hgt, .7 - depth * .014);

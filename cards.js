@@ -212,7 +212,7 @@ export class Cards {
     const AA = this.a.array, BB = this.b.array, RR = this.rr.array, CC = this.c.array;
     for (let i = 0; i < count; i++) {
       const c = this.P[i], A = c.a, B = c.b, j = i * 4;
-      for (const X of [A, B]) { X.dim = X.sq = X.bend = X.mark = X.lou = X.clip = 0; X.zoom = 1; }
+      A.dim = A.sq = A.bend = A.mark = A.lou = A.clip = 0; A.zoom = 1; B.dim = B.sq = B.bend = B.mark = B.lou = B.clip = 0; B.zoom = 1;
       let sc, dim, m = 0, bend = 0, sq, lou, clip, mark;
       if (i < N) {
         FORMATIONS[a](A, i, La, t, V); if (p > 0) FORMATIONS[b](B, i, Lb, t, V);
@@ -244,7 +244,8 @@ export class Cards {
       c.hov += ((this.hover === i ? 1 : 0) - c.hov) * k;
       if (c.hov > .001) { e.z += c.hov * .35; sc *= 1 + c.hov * .06; }
       c.m.compose(e, q, s.set(sc, sc, sc)); const E = c.m.elements;
-      for (const [at, r] of [[this.m0, 0], [this.m1, 1], [this.m2, 2]]) { const ar = at.array; ar[j] = E[r]; ar[j + 1] = E[r + 4]; ar[j + 2] = E[r + 8]; ar[j + 3] = E[r + 12]; }
+      const M0 = this.m0.array, M1 = this.m1.array, M2 = this.m2.array;   // the three rows of the matrix, no garbage per card
+      M0[j] = E[0]; M0[j + 1] = E[4]; M0[j + 2] = E[8]; M0[j + 3] = E[12]; M1[j] = E[1]; M1[j + 1] = E[5]; M1[j + 2] = E[9]; M1[j + 3] = E[13]; M2[j] = E[2]; M2[j + 1] = E[6]; M2[j + 2] = E[10]; M2[j + 3] = E[14];
       // blur only where a lens would lose it: very close to the camera, seen edge-on, or at the edge of the frame
       let blur = 0;
       if (sc > 0) {
