@@ -42,6 +42,31 @@ const galClose = () => { if (!gal.open || gal.classList.contains('out')) return;
 gal.addEventListener('cancel', e => { e.preventDefault(); galClose(); }); gal.addEventListener('close', () => { galCols.replaceChildren(); galSport = ''; lenis?.start(); });
 gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs button'); if (t) gallery(t.dataset.sport); else if (!e.target.closest('.gal-ph')) galClose(); });
 
+/* ---------- Book a game: the form goes to Lourenço's email through FormSubmit (formsubmit.co, no account: the first message asks him
+   once, by email, to activate it). If it cannot be sent, the note gives the email and Instagram instead ---------- */
+const talk = $('.talk'), talkForm = $('.talk-form'), talkNote = $('.talk-note');
+function openTalk() { if (talk.open) return; talk.classList.remove('out', 'sent'); talkNote.textContent = ''; talkNote.className = 'talk-note'; talk.showModal(); lenis?.stop(); history.replaceState(null, '', '#contact'); }
+const closeTalk = () => { if (!talk.open || talk.classList.contains('out')) return; talk.classList.add('out'); setTimeout(() => talk.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320); };
+talk.addEventListener('cancel', e => { e.preventDefault(); closeTalk(); });
+talk.addEventListener('close', () => { talk.classList.remove('out'); if (!gal.open && !box.open) lenis?.start(); if (location.hash === '#contact') history.replaceState(null, '', location.pathname + location.search); });
+talk.addEventListener('click', e => { if (e.target === talk || e.target.closest('.talk-close')) closeTalk(); });
+document.addEventListener('click', e => { const a = e.target.closest('a[href="#contact"]'); if (!a || a.closest('.foot')) return; e.preventDefault(); e.stopImmediatePropagation(); openTalk(); }, true);
+if (location.hash === '#contact') requestAnimationFrame(openTalk);
+talkForm.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
+talkForm.addEventListener('submit', async e => {
+  e.preventDefault(); const f = talkForm, bad = [...f.querySelectorAll('[required]')].filter(i => !i.value.trim() || !i.checkValidity());
+  bad.forEach(i => i.setAttribute('aria-invalid', 'true')); talkNote.className = 'talk-note';
+  if (bad.length) { talkNote.classList.add('bad'); talkNote.textContent = bad[0].name === 'email' && bad[0].value ? 'That email does not look right.' : 'Please fill in your name, email and message.'; bad[0].focus(); return; }
+  if (f._honey.value) return; const send = $('.talk-send'), d = Object.fromEntries(new FormData(f)); send.disabled = true; talkNote.textContent = 'Sending...';
+  try {
+    const r = await fetch(`https://formsubmit.co/ajax/${CONFIG.email}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ Name: d.name, Email: d.email, Sport: d.sport, 'Date of the game': d.date || 'Not given', Message: d.message, _replyto: d.email, _subject: `LouArte: ${d.sport} game, from ${d.name}`, _template: 'table', _captcha: 'false' }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || j.success === 'false' || j.success === false) throw new Error(j.message || r.status);
+    talk.classList.add('sent'); talkNote.textContent = 'Thanks, your message is on its way to Lourenço.'; f.reset();
+  } catch { talkNote.classList.add('bad'); talkNote.innerHTML = `It could not be sent. Write to <a href="mailto:${CONFIG.email}">${CONFIG.email}</a> or send a message on Instagram.`; }
+  send.disabled = false;
+});
+
 /* ---------- type that fills its space ---------- */
 const probe = (el, size) => { el.style.fontSize = size + 'px'; return [el.scrollWidth, el.offsetHeight]; };
 function fitType() {
@@ -191,11 +216,11 @@ function pointerFrame(dt) {
 }
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   document.documentElement.classList.add('has-pointer');
-  const VIEW = '.gal-ph, .rb-tag, .grid button', LINK = 'a, button, [role="button"], .steps li, label, [style*="cursor: pointer"]';
+  const VIEW = '.gal-ph, .rb-tag, .grid button', TEXT = '.talk-form input, .talk-form textarea', LINK = 'a, button, [role="button"], .steps li, label, [style*="cursor: pointer"]';
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; pt.x = e.clientX; pt.y = e.clientY;
     if (!pt.on) { pt.on = true; pt.rx = pt.x; pt.ry = pt.y; ptEl.classList.add('in'); }
     ptDot.style.transform = `translate3d(${pt.x}px,${pt.y}px,0)`; if (!pt.loop) pointerFrame(0);
-    const t = e.target instanceof Element ? e.target : null, v = !!t?.closest(VIEW); ptEl.classList.toggle('view', v); ptEl.classList.toggle('link', !v && !!t?.closest(LINK)); }, { passive: true });
+    const t = e.target instanceof Element ? e.target : null, v = !!t?.closest(VIEW); ptEl.classList.toggle('view', v); ptEl.classList.toggle('text', !!t?.closest(TEXT)); ptEl.classList.toggle('link', !v && !!t?.closest(LINK)); }, { passive: true });
   addEventListener('pointerdown', () => ptEl.classList.add('down')); addEventListener('pointerup', () => ptEl.classList.remove('down'));
   document.addEventListener('mouseleave', () => { pt.on = false; ptEl.classList.remove('in'); });
   // an open dialog sits above everything else on the page, so the pointer moves into it while it is open

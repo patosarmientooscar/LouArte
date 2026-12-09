@@ -27,4 +27,4 @@ Portfolio of LouArte, the sports photography of Lourenço Duarte Fernandes. Sour
 - Sentence case in text; headings set in capitals by the font styling. No labels above headings, no other numbered sections, no arrows in buttons, no emoji.
 - Navigation: no bar over the hero. The logo is always on screen and changes between white and black; hero links fill with gold on hover; a translucent white pill appears only when scrolling up.
 - Footer: almost black (#161617), LOUARTE in lighter grey edge to edge, under it Lourenço Fernandes and his email on the left, Instagram, TikTok and email icons on the right. Nothing else. It is always there; the white page lifts off it. No form, no paint.
-- A black rectangle saying Contact stays on the right edge of the screen and opens an email.
+- A black rectangle saying Contact stays on the right edge of the screen. It, the hero button and the Contact links open Book a game: a form that reaches his email (FormSubmit), with Instagram and TikTok below it. The footer keeps his email and icons.
