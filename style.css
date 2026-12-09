@@ -350,3 +350,20 @@ body.hit{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.talk-in,.talk::backdrop{animation:none}.talk.out .talk-in{transition:none}}
 .has-pointer .talk-form :is(input,textarea){cursor:text!important}
 .pointer.text>*{opacity:0}
+/* the date: a calendar in the American order (month/day/year, weeks from Sunday), the same on every computer (main.js) */
+.talk-date{position:relative}
+.talk-form input::placeholder{color:#a3a3aa}
+.cal{position:absolute;z-index:5;left:0;top:calc(100% + 8px);width:300px;max-width:calc(100vw - 44px);padding:14px;background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(10,12,20,.08),0 22px 48px -14px rgba(10,12,20,.4);animation:calin .22s var(--ease) both}
+.talk-two .cal{left:auto;right:0}@media (max-width:560px){.talk-two .cal{right:auto;left:0}}
+.cal.up{top:auto;bottom:calc(100% - 16px)}
+@keyframes calin{from{opacity:0;transform:translate3d(0,-6px,0)}}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-head b{font:600 21px/1 var(--text)}
+.cal-head button{width:40px;height:40px;border:0;border-radius:50%;background:none;color:#111;font:500 22px/1 var(--text);transition:background-color .2s}.cal-head button:hover{background:#f1f1f3}.cal-head button:disabled{opacity:.25}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-grid span{font:600 15px/30px var(--text);color:var(--light-dim)}
+.cal-grid button{aspect-ratio:1;border:0;border-radius:50%;background:none;color:#111;font:400 19px/1 var(--text);transition:background-color .2s,color .2s}
+.cal-grid button:hover{background:#f1f1f3}.cal-grid button:disabled{color:#c9c9ce;background:none}
+.cal-grid button.today{box-shadow:inset 0 0 0 1.5px #c9c9ce}
+.cal-grid button[aria-pressed=true]{background:#111;color:#fff}
+.cal-grid button:focus-visible,.cal-head button:focus-visible{outline:2px solid #111;outline-offset:1px}

@@ -47,20 +47,48 @@ gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs butto
 const talk = $('.talk'), talkForm = $('.talk-form'), talkNote = $('.talk-note');
 function openTalk() { if (talk.open) return; talk.classList.remove('out', 'sent'); talkNote.textContent = ''; talkNote.className = 'talk-note'; talk.showModal(); lenis?.stop(); history.replaceState(null, '', '#contact'); }
 const closeTalk = () => { if (!talk.open || talk.classList.contains('out')) return; talk.classList.add('out'); setTimeout(() => talk.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320); };
-talk.addEventListener('cancel', e => { e.preventDefault(); closeTalk(); });
+talk.addEventListener('cancel', e => { e.preventDefault(); if (!cal.hidden) return closeCal(true); closeTalk(); });
 talk.addEventListener('close', () => { talk.classList.remove('out'); if (!gal.open && !box.open) lenis?.start(); if (location.hash === '#contact') history.replaceState(null, '', location.pathname + location.search); });
-talk.addEventListener('click', e => { if (!e.target.closest('.talk-in') || e.target.closest('.talk-close')) closeTalk(); });
+talk.addEventListener('click', e => { if (!e.target.isConnected || e.target.closest('.cal')) return; if (!e.target.closest('.talk-in') || e.target.closest('.talk-close')) closeTalk(); });
 document.addEventListener('click', e => { const a = e.target.closest('a[href="#contact"]'); if (!a || a.closest('.foot')) return; e.preventDefault(); e.stopImmediatePropagation(); openTalk(); }, true);
 if (location.hash === '#contact') requestAnimationFrame(openTalk);
 talkForm.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
+
+// the date: opens on click or focus; typed dates are understood as month/day/year too. Past days cannot be chosen
+const dIn = talkForm.date, cal = $('.cal'), MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+let calM = null; const pad = n => String(n).padStart(2, '0'), us = d => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+const today = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+const parseUS = v => { const m = v.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/); if (!m) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3], d = new Date(y, m[1] - 1, +m[2]); return d.getMonth() === m[1] - 1 ? d : null; };
+function drawCal(focus) {
+  const t = today(), sel = parseUS(dIn.value), y = calM.getFullYear(), mo = calM.getMonth(), first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate();
+  let g = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => `<span aria-hidden="true">${d}</span>`).join('') + '<i></i>'.repeat(first);
+  for (let d = 1; d <= days; d++) { const x = new Date(y, mo, d); g += `<button type="button" data-d="${d}" aria-label="${MONTHS[mo]} ${d}, ${y}"${x < t ? ' disabled' : ''}${+x === +t ? ' class="today"' : ''} aria-pressed="${!!sel && +sel === +x}" tabindex="-1">${d}</button>`; }
+  cal.innerHTML = `<div class="cal-head"><button type="button" class="cal-prev" aria-label="Previous month"${y === t.getFullYear() && mo === t.getMonth() ? ' disabled' : ''}>&lsaquo;</button><b aria-live="polite">${MONTHS[mo]} ${y}</b><button type="button" class="cal-next" aria-label="Next month">&rsaquo;</button></div><div class="cal-grid">${g}</div>`;
+  const all = [...cal.querySelectorAll('[data-d]:not(:disabled)')], f = all.find(b => b.getAttribute('aria-pressed') === 'true') || all.find(b => b.classList.contains('today')) || all[0]; if (f) f.tabIndex = 0; if (focus && f) f.focus();
+}
+function openCal() { if (!cal.hidden) return; const sel = parseUS(dIn.value), t = today(); calM = new Date((sel && sel >= t ? sel : t).getFullYear(), (sel && sel >= t ? sel : t).getMonth(), 1); cal.hidden = false; drawCal();
+  const r = dIn.getBoundingClientRect(), box = $('.talk-in').getBoundingClientRect(); const ch = cal.offsetHeight + 12; cal.classList.toggle('up', box.bottom - r.bottom < ch && r.top - box.top > ch); dIn.setAttribute('aria-expanded', 'true'); }
+const closeCal = (back) => { if (cal.hidden) return; cal.hidden = true; dIn.setAttribute('aria-expanded', 'false'); if (back) dIn.focus(); };
+dIn.addEventListener('click', openCal); dIn.addEventListener('focus', openCal);
+dIn.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); openCal(); drawCal(true); } if (e.key === 'Escape' && !cal.hidden) { e.preventDefault(); e.stopPropagation(); closeCal(); } if (e.key === 'Tab') closeCal(); });
+dIn.addEventListener('change', () => { const d = parseUS(dIn.value); if (d) dIn.value = us(d); });
+cal.addEventListener('mousedown', e => e.preventDefault());   // the field keeps its focus while the calendar is used with the mouse
+cal.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.matches('.cal-prev,.cal-next')) { calM.setMonth(calM.getMonth() + (b.matches('.cal-next') ? 1 : -1)); drawCal(document.activeElement !== dIn); return; }
+  dIn.value = us(new Date(calM.getFullYear(), calM.getMonth(), +b.dataset.d)); dIn.removeAttribute('aria-invalid'); closeCal(true); });
+cal.addEventListener('keydown', e => { const b = e.target.closest('[data-d]'); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeCal(true); } if (!b) return;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!step) return; e.preventDefault();
+  const d = new Date(calM.getFullYear(), calM.getMonth(), +b.dataset.d + step); if (d < today()) return; if (d.getMonth() !== calM.getMonth()) { calM = new Date(d.getFullYear(), d.getMonth(), 1); drawCal(); }
+  const n = cal.querySelector(`[data-d="${d.getDate()}"]`); cal.querySelectorAll('[data-d]').forEach(x => x.tabIndex = -1); n.tabIndex = 0; n.focus(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.talk-date')) closeCal(); });
 talkForm.addEventListener('submit', async e => {
   e.preventDefault(); const f = talkForm, bad = [...f.querySelectorAll('[required]')].filter(i => !i.value.trim() || !i.checkValidity());
-  bad.forEach(i => i.setAttribute('aria-invalid', 'true')); talkNote.className = 'talk-note';
-  if (bad.length) { talkNote.classList.add('bad'); talkNote.textContent = bad[0].name === 'email' && bad[0].value ? 'That email does not look right.' : 'Please fill in your name, email and message.'; bad[0].focus(); return; }
+  if (dIn.value && !parseUS(dIn.value)) bad.push(dIn); bad.forEach(i => i.setAttribute('aria-invalid', 'true')); talkNote.className = 'talk-note';
+  if (bad.length) { talkNote.classList.add('bad'); talkNote.textContent = bad[0].name === 'email' && bad[0].value ? 'That email does not look right.' : bad[0] === dIn && bad.length === 1 ? 'Write the date as month/day/year, or choose it in the calendar.' : 'Please fill in your name, email and message.'; bad[0].focus(); return; }
   if (f._honey.value) return; const send = $('.talk-send'), d = Object.fromEntries(new FormData(f)); send.disabled = true; talkNote.textContent = 'Sending...';
   try {
     const r = await fetch(`https://formsubmit.co/ajax/${CONFIG.email}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ Name: d.name, Email: d.email, Sport: d.sport, 'Date of the game': d.date || 'Not given', Message: d.message, _replyto: d.email, _subject: `LouArte: ${d.sport} game, from ${d.name}`, _template: 'table', _captcha: 'false' }) });
+      body: JSON.stringify({ Name: d.name, Email: d.email, 'Sport or event': d.sport || 'Not given', Date: d.date || 'Not given', Message: d.message, _replyto: d.email, _subject: `LouArte: ${d.sport ? d.sport + ', ' : ''}from ${d.name}`, _template: 'table', _captcha: 'false' }) });
     const j = await r.json().catch(() => ({})); if (!r.ok || j.success === 'false' || j.success === false) throw new Error(j.message || r.status);
     talk.classList.add('sent'); talkNote.textContent = 'Thanks, your message is on its way to Lourenço.'; f.reset();
   } catch { talkNote.classList.add('bad'); talkNote.innerHTML = `It could not be sent. Write to <a href="mailto:${CONFIG.email}">${CONFIG.email}</a> or send a message on Instagram.`; }
