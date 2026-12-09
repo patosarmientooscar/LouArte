@@ -19,12 +19,12 @@
 <link rel="preload" href="assets/fonts/sofia-sans-extra-condensed.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="photos/hero/38.webp" as="image" fetchpriority="high" media="(min-width:821px)">
 <link rel="preload" href="photos/hero-m/38.webp" as="image" fetchpriority="high" media="(max-width:820px)">
-<!-- v=17: raise this number in every place below when files change, so a phone never mixes old and new files -->
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=17","./timing.js":"./timing.js?v=17","./cards.js":"./cards.js?v=17","./formations.js":"./formations.js?v=17","./stream.js":"./stream.js?v=17","./ribbon.js":"./ribbon.js?v=17","./gpu.js":"./gpu.js?v=17"}}</script>
-<link rel="modulepreload" href="config.js?v=17">
-<link rel="modulepreload" href="timing.js?v=17">
-<link rel="stylesheet" href="ribbon.css?v=17">
-<link rel="stylesheet" href="style.css?v=17">
+<!-- v=18: raise this number in every place below when files change, so a phone never mixes old and new files -->
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=18","./timing.js":"./timing.js?v=18","./cards.js":"./cards.js?v=18","./formations.js":"./formations.js?v=18","./stream.js":"./stream.js?v=18","./ribbon.js":"./ribbon.js?v=18","./gpu.js":"./gpu.js?v=18"}}</script>
+<link rel="modulepreload" href="config.js?v=18">
+<link rel="modulepreload" href="timing.js?v=18">
+<link rel="stylesheet" href="ribbon.css?v=18">
+<link rel="stylesheet" href="style.css?v=18">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Lourenço Duarte Fernandes","alternateName":"LouArte","jobTitle":"Sports photographer",
  "homeLocation":{"@type":"Place","name":"New Haven, Connecticut, USA"},"email":"mailto:lourencodfernandes@icloud.com",
@@ -44,7 +44,7 @@
   <section class="hero" id="top" data-scene="work">
     <script>/* if the photo is not up in time, show it plainly */ heroWait = setTimeout(function () { document.getElementById("top").classList.add("plain") }, 5000)
       /* asks for every file of this version again, past any old copy */
-      function freshFiles() { var v = "?v=17"; return Promise.all(["main.js", "config.js", "timing.js", "ribbon.js", "cards.js", "formations.js", "stream.js", "gpu.js", "style.css", "ribbon.css"].map(function (f) { return fetch(f + v, { cache: "reload" }).catch(function () {}) })) }
+      function freshFiles() { var v = "?v=18"; return Promise.all(["main.js", "config.js", "timing.js", "ribbon.js", "cards.js", "formations.js", "stream.js", "gpu.js", "style.css", "ribbon.css"].map(function (f) { return fetch(f + v, { cache: "reload" }).catch(function () {}) })) }
       /* main.js could not start (files of two versions mixed while the site is being updated): get them again and start once more */
       function startAgain() { try { if (Date.now() - sessionStorage.getItem("louarte-retry") < 60000) return; sessionStorage.setItem("louarte-retry", Date.now()) } catch (e) { return } setTimeout(function () { freshFiles().then(function () { location.reload() }) }, 1500) }
       addEventListener("error", function (e) { if (!window.louStarted && (/(main|config|timing)\.js/.test(e.filename || "") || e.target && /main\.js/.test(e.target.src || ""))) startAgain() }, true)</script>
@@ -215,6 +215,6 @@
 </dialog>
 
 <script src="vendor/lenis.min.js" defer></script>
-<script type="module" src="main.js?v=17"></script>
+<script type="module" src="main.js?v=18"></script>
 </body>
 </html>

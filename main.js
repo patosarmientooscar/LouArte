@@ -49,7 +49,7 @@ function openTalk() { if (talk.open) return; talk.classList.remove('out', 'sent'
 const closeTalk = () => { if (!talk.open || talk.classList.contains('out')) return; talk.classList.add('out'); setTimeout(() => talk.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320); };
 talk.addEventListener('cancel', e => { e.preventDefault(); closeTalk(); });
 talk.addEventListener('close', () => { talk.classList.remove('out'); if (!gal.open && !box.open) lenis?.start(); if (location.hash === '#contact') history.replaceState(null, '', location.pathname + location.search); });
-talk.addEventListener('click', e => { if (e.target === talk || e.target.closest('.talk-close')) closeTalk(); });
+talk.addEventListener('click', e => { if (!e.target.closest('.talk-in') || e.target.closest('.talk-close')) closeTalk(); });
 document.addEventListener('click', e => { const a = e.target.closest('a[href="#contact"]'); if (!a || a.closest('.foot')) return; e.preventDefault(); e.stopImmediatePropagation(); openTalk(); }, true);
 if (location.hash === '#contact') requestAnimationFrame(openTalk);
 talkForm.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
