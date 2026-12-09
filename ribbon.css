@@ -32,13 +32,23 @@
 .rb-title i{font-style:normal;display:inline-block;white-space:pre;transform-origin:0 100%}
 .rb-title u{text-decoration:none;display:inline-block;white-space:nowrap}
 .rb-title{position:absolute;left:0;right:0;top:clamp(26px,6.2vh,70px);text-align:center}.rb-title h2{font-size:clamp(44px,5.4vw,100px)}
-.rb-stroke{display:block;width:clamp(190px,23vw,420px);margin:.1em auto 0;fill:var(--ink)}
+.rb-stroke{display:block;width:clamp(190px,23vw,420px);margin:.1em auto 0;fill:url(#rb-gold-line)}   /* the gold of the hero heading */
 .rb-tag{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font-family:inherit;font-size:clamp(22px,1.9vw,32px);font-weight:600;line-height:1}
 /* the card above the word is part of the button, and its frame gives it depth: a fine black edge, light on the top side,
    the thickness of a mounted print underneath, and a soft shadow that falls away from the light */
 .rb-tag::before{content:"";position:absolute;left:0;bottom:calc(100% + var(--tg,24px));width:var(--cw);height:calc(var(--cw)*1.25);border-radius:calc(var(--cw)*.05);transition:box-shadow .5s cubic-bezier(.22,.8,.16,1);
-  box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.9),inset 0 2.5px 1px rgba(255,255,255,.5),0 2px 0 #26262a,0 4px 0 #101012,0 10px 14px -4px rgba(10,12,20,.38),0 34px 46px -16px rgba(10,12,20,.46),0 60px 90px -20px rgba(10,12,20,.22)}
-.rb-tag:hover::before,.rb-tag:focus-visible::before{box-shadow:inset 0 0 0 2.5px #d9a21b,inset 0 3.5px 1px rgba(255,255,255,.5),0 2px 0 #26262a,0 5px 0 #101012,0 16px 20px -4px rgba(10,12,20,.42),0 46px 60px -16px rgba(10,12,20,.52),0 80px 110px -20px rgba(10,12,20,.28)}
+  box-shadow:0 1px 2px rgba(10,12,20,.06),0 22px 40px -22px rgba(10,12,20,.42);transition:box-shadow .5s cubic-bezier(.22,.8,.16,1),transform .55s cubic-bezier(.22,.8,.16,1),opacity .55s}
+.rb-tag:hover::before,.rb-tag:focus-visible::before{box-shadow:0 1px 2px rgba(10,12,20,.06),0 34px 56px -26px rgba(10,12,20,.5)}
+/* the card under the mouse comes forward, the others step back and fade (the photo itself does the same in ribbon.js, or in the <img> once short) */
+.rb-tag::before,.rb-work .rb-tag img{transform-origin:50% 50%}
+.rb-tag{transition:color .45s}
+:is(.rb-stage,.rb-work):has(.rb-tag:is(:hover,:focus-visible)) .rb-tag:not(:hover,:focus-visible){color:rgba(17,17,17,.45)}
+:is(.rb-stage,.rb-work):has(.rb-tag:is(:hover,:focus-visible)) .rb-tag:not(:hover,:focus-visible)::before,
+.rb-work:has(.rb-tag:is(:hover,:focus-visible)) .rb-tag:not(:hover,:focus-visible) img{transform:scale(.97)}
+.rb-work:has(.rb-tag:is(:hover,:focus-visible)) .rb-tag:not(:hover,:focus-visible) img{opacity:.6}
+.rb-tag:is(:hover,:focus-visible)::before,.rb-work .rb-tag:is(:hover,:focus-visible) img{transform:scale(1.05)}
+.rb-work .rb-tag img{transition:transform .55s cubic-bezier(.22,.8,.16,1),opacity .55s}
+@media (prefers-reduced-motion:reduce){.rb-tag::before,.rb-work .rb-tag img{transition:none}}
 .rb-tag::after{content:"";position:absolute;left:0;bottom:-6px;width:100%;height:2px;background:currentColor;transform:scaleX(0);transform-origin:0 50%;transition:transform .35s cubic-bezier(.22,.8,.16,1)}
 .rb-tag:hover::after,.rb-tag:focus-visible::after{transform:none}
 @media(max-width:760px){

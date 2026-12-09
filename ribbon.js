@@ -177,6 +177,10 @@ export async function mountRibbon(root, { photos, settings = {} }) {
 
   const leave = s => sm5(S.open[0], S.open[1], s);
   let wall = 0, laid = 0, spin = 0, last = 0, vel = 0, lastS = 0;
+  // Selected work: the card under the mouse (or keyboard) comes forward, the other three step back and fade into the page. heat[l] eases by time
+  let hotAt = -1; const heat = [0, 0, 0, 0];
+  tags.forEach((t, l) => { const on = () => { hotAt = l; }, off = () => { if (hotAt === l) hotAt = -1; };
+    t.addEventListener('pointerenter', on); t.addEventListener('pointerleave', off); t.addEventListener('focus', () => t.matches(':focus-visible') && on()); t.addEventListener('blur', off); });
   // called by the page's one loop. top: where the section's top edge is on screen (px). Returns true while it is on screen
   // Once the section has been seen it is short (class on the section): the wall lies there and drifts; on the next screen the sentence stands over the
   // turning photos. That second picture is drawn first and copied to its own canvas, so both scroll with the page like any other picture
@@ -193,6 +197,8 @@ export async function mountRibbon(root, { photos, settings = {} }) {
     const key = row2.toFixed(3); if (s > S.exit[0] && (line ? !sortedFor : key !== sortedFor)) { choose(row2); sortStreams(key); }
     const lay = clamp((s - S.lay[0]) / (S.lay[1] - S.lay[0])), open = sm(S.exit[0], S.exit[0] + .85, s), gone = sm(S.exit[0] + .5, S.exit[1] - .3, s);
     camera(s);
+    const ek = 1 - Math.exp(-Math.min(dt, .05) * 9); let warm = 0; for (let l = 0; l < 4; l++) { heat[l] += ((hotAt === l ? 1 : 0) - heat[l]) * ek; if (heat[l] < 1e-3) heat[l] = 0; warm += heat[l]; }
+    const show = line ? 0 : sm(S.work[0] + .2, S.work[1], s) * clamp(warm);   // only once the cards have landed
     const vh = 2 * 8.1 * Math.tan(17.5 * Math.PI / 180);
 
     for (let j = 0; j < N; j++) {
@@ -216,6 +222,7 @@ export async function mountRibbon(root, { photos, settings = {} }) {
           else { p.copy(rp); q.copy(rq); k = R.k * sm(S.river[0] - .2, S.river[0] + .1, s); curl = 0; blur = 0; page = R.page; fade = 0; }
         } else if (s > S.river[0] + .2 && pick < 0) k = 0;
       }
+      if (show > 0 && lane[j] >= 0) { const h = heat[lane[j]], o = clamp(warm - h); k *= 1 + show * (.05 * h - .03 * o); fade = Math.max(fade, show * .4 * o); }
       depth[j] = -t2.subVectors(p, cam.position).dot(fwd); m4.compose(p, q, sc.setScalar(Math.max(k, .0001))); const E = m4.elements, i = j * 4;
       for (let y = 0; y < 3; y++) { const ar = M[y].array; ar[i] = E[y]; ar[i + 1] = E[y + 4]; ar[i + 2] = E[y + 8]; ar[i + 3] = E[y + 12]; }
       A.array[i] = j % P; A.array[i + 1] = blur; A.array[i + 2] = curl; A.array[i + 3] = fade; B.array[j * 2] = 0; B.array[j * 2 + 1] = page;
