@@ -4,6 +4,8 @@ export const CONFIG = {
   email: 'lourencodfernandes@icloud.com',
   instagram: 'https://www.instagram.com/bylouarte/',
   tiktok: 'https://www.tiktok.com/@bylouarte',
+  // the contact form sends through Web3Forms: the free key that web3forms.com emails to Lourenço's address (it is meant to sit in the page)
+  formKey: '',
   gallery: 'https://louarte.pixieset.com/lourencossportsphotographyportfolio/',
   // false = preview photos in photos/. true = large photos in photos/full/ (run tools/get-photos first);
   // the cards then use the mid-size copies in photos/card/, made from the large ones without the gallery stamp.

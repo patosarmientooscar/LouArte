@@ -42,8 +42,8 @@ const galClose = () => { if (!gal.open || gal.classList.contains('out')) return;
 gal.addEventListener('cancel', e => { e.preventDefault(); galClose(); }); gal.addEventListener('close', () => { galCols.replaceChildren(); galSport = ''; lenis?.start(); });
 gal.addEventListener('click', e => { const t = e.target.closest('.gal-tabs button'); if (t) gallery(t.dataset.sport); else if (!e.target.closest('.gal-ph')) galClose(); });
 
-/* ---------- Book a game: the form goes to Lourenço's email through FormSubmit (formsubmit.co, no account: the first message asks him
-   once, by email, to activate it). If it cannot be sent, the note gives the email and Instagram instead ---------- */
+/* ---------- Book a game: the form goes to Lourenço's email through Web3Forms (CONFIG.formKey). If it cannot be sent within 15 s,
+   the note offers his email with the message already written, and Instagram ---------- */
 const talk = $('.talk'), talkForm = $('.talk-form'), talkNote = $('.talk-note');
 function openTalk() { if (talk.open) return; talk.classList.remove('out', 'sent'); talkNote.textContent = ''; talkNote.className = 'talk-note'; talk.showModal(); lenis?.stop(); history.replaceState(null, '', '#contact'); }
 const closeTalk = () => { if (!talk.open || talk.classList.contains('out')) return; talk.classList.add('out'); setTimeout(() => talk.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320); };
@@ -86,12 +86,15 @@ talkForm.addEventListener('submit', async e => {
   if (dIn.value && !parseUS(dIn.value)) bad.push(dIn); bad.forEach(i => i.setAttribute('aria-invalid', 'true')); talkNote.className = 'talk-note';
   if (bad.length) { talkNote.classList.add('bad'); talkNote.textContent = bad[0].name === 'email' && bad[0].value ? 'That email does not look right.' : bad[0] === dIn && bad.length === 1 ? 'Write the date as month/day/year, or choose it in the calendar.' : 'Please fill in your name, email and message.'; bad[0].focus(); return; }
   if (f._honey.value) return; const send = $('.talk-send'), d = Object.fromEntries(new FormData(f)); send.disabled = true; talkNote.textContent = 'Sending...';
+  const lines = [`Name: ${d.name}`, `Email: ${d.email}`, `Sport or event: ${d.sport || 'Not given'}`, `Date: ${d.date || 'Not given'}`, '', d.message], subject = `LouArte: ${d.sport ? d.sport + ', ' : ''}from ${d.name}`;
   try {
-    const r = await fetch(`https://formsubmit.co/ajax/${CONFIG.email}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ Name: d.name, Email: d.email, 'Sport or event': d.sport || 'Not given', Date: d.date || 'Not given', Message: d.message, _replyto: d.email, _subject: `LouArte: ${d.sport ? d.sport + ', ' : ''}from ${d.name}`, _template: 'table', _captcha: 'false' }) });
-    const j = await r.json().catch(() => ({})); if (!r.ok || j.success === 'false' || j.success === false) throw new Error(j.message || r.status);
+    if (!CONFIG.formKey) throw new Error('no key');
+    const r = await fetch('https://api.web3forms.com/submit', { method: 'POST', signal: AbortSignal.timeout?.(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ access_key: CONFIG.formKey, subject, from_name: 'LouArte website', replyto: d.email, Name: d.name, Email: d.email, 'Sport or event': d.sport || 'Not given', Date: d.date || 'Not given', Message: d.message }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || !j.success) throw new Error(j.message || r.status);
     talk.classList.add('sent'); talkNote.textContent = 'Thanks, your message is on its way to Lourenço.'; f.reset();
-  } catch { talkNote.classList.add('bad'); talkNote.innerHTML = `It could not be sent. Write to <a href="mailto:${CONFIG.email}">${CONFIG.email}</a> or send a message on Instagram.`; }
+  } catch { talkNote.classList.add('bad'); const mail = `mailto:${CONFIG.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+    talkNote.innerHTML = `It could not be sent from here. <a href="${mail}">Send it by email</a>, your message is already written, or write on <a href="${CONFIG.instagram}" target="_blank" rel="noopener">Instagram</a>.`; }
   send.disabled = false;
 });
 
