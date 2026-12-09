@@ -176,6 +176,32 @@ async function fetchAhead() {
 }
 const pause = () => new Promise(f => setTimeout(f, 0));   // lets the page answer between two heavy steps
 
+const GLIDE = .068;   // how the page glides after the wheel: lower is longer and softer
+
+/* ---------- the pointer ----------
+   A dot on the mouse and a ring that follows a little behind, both inverting what is under them, so they show on black, white and photos.
+   Over a link or a button the ring opens; over something that opens photos it becomes a gold disc that says View.
+   Only with a mouse; the ring's lag is drawn by tick (no loop of its own), and with reduced motion it does not lag */
+const pt = { x: -99, y: -99, rx: -99, ry: -99, on: false, lag: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+const ptEl = $('.pointer'), ptDot = $('.pt-dot'), ptRing = $('.pt-ring'), ptView = $('.pt-view');
+function pointerFrame(dt) {
+  if (!pt.on) return; const k = pt.lag && dt ? 1 - Math.exp(-dt * 16) : 1, rx = pt.rx + (pt.x - pt.rx) * k, ry = pt.ry + (pt.y - pt.ry) * k;
+  if (Math.abs(rx - pt.rx) + Math.abs(ry - pt.ry) < .05 && k < 1) return; pt.rx = rx; pt.ry = ry;
+  ptRing.style.transform = ptView.style.transform = `translate3d(${rx.toFixed(1)}px,${ry.toFixed(1)}px,0)`;
+}
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  document.documentElement.classList.add('has-pointer');
+  const VIEW = '.gal-ph, .rb-tag, .grid button', LINK = 'a, button, [role="button"], .steps li, label, [style*="cursor: pointer"]';
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; pt.x = e.clientX; pt.y = e.clientY;
+    if (!pt.on) { pt.on = true; pt.rx = pt.x; pt.ry = pt.y; ptEl.classList.add('in'); }
+    ptDot.style.transform = `translate3d(${pt.x}px,${pt.y}px,0)`; if (!pt.loop) pointerFrame(0);
+    const t = e.target instanceof Element ? e.target : null, v = !!t?.closest(VIEW); ptEl.classList.toggle('view', v); ptEl.classList.toggle('link', !v && !!t?.closest(LINK)); }, { passive: true });
+  addEventListener('pointerdown', () => ptEl.classList.add('down')); addEventListener('pointerup', () => ptEl.classList.remove('down'));
+  document.addEventListener('mouseleave', () => { pt.on = false; ptEl.classList.remove('in'); });
+  // an open dialog sits above everything else on the page, so the pointer moves into it while it is open
+  new MutationObserver(() => { const d = [...document.querySelectorAll('dialog[open]')].pop() || document.body; if (ptEl.parentNode !== d) d.append(ptEl); }).observe(document.body, { subtree: true, attributeFilter: ['open'] });
+}
+
 if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext || (() => { try { const t = +sessionStorage.getItem('louarte-still'); return Date.now() - t < 15000; } catch { return false; } })()) still(); else { run(); fetchAhead(); }
 
 async function run() {
@@ -305,7 +331,7 @@ async function run() {
   }
   // where a sticky stage is in the viewport
   const stageTop = (id, y) => { const s = secs[id]; return s.top - y > 0 ? s.top - y : Math.min(0, s.top + s.h - H - y); };
-  lenis = new Lenis({ lerp: .11, wheelMultiplier: .9, touchMultiplier: 1, syncTouch: false, autoRaf: false });
+  lenis = new Lenis({ lerp: GLIDE, wheelMultiplier: .72, touchMultiplier: 1, syncTouch: false, autoRaf: false });
   /* ---------- what has been seen stays finished ----------
      The transitions are told once, on the way down. After that each section is one normal screen with its result, so the way back up is short:
      You play (photos laid, drifting), We are built for big games (the whole sentence over the turning photos), Selected work, Editing (the finished photo), About (the portrait). A reload tells everything again.
@@ -321,7 +347,7 @@ async function run() {
     history.scrollRestoration = 'manual'; measure(); lenis.resize();
     let y = at ? at() : scrollY + anchor.getBoundingClientRect().top - before;
     if (what.ab && st?.a === 'about' && anchor?.matches('.about .stage') && Math.abs(before) < 1) y = secs.abStop.a0 + La * (secs.abStop.a1 - secs.abStop.a0);   // a phone's text stays at the line it was
-    lenis.scrollTo(y, { immediate: true, force: true }); lastY = y; if (Math.abs(rest) > 2 && glide) lenis.scrollTo(y + rest, { lerp: .11 });
+    lenis.scrollTo(y, { immediate: true, force: true }); lastY = y; if (Math.abs(rest) > 2 && glide) lenis.scrollTo(y + rest, { lerp: GLIDE });
   }
   // looked at on every frame. When the page is at rest, everything already passed shrinks; on the way up, also the section on screen
   function tidy(y, st, now) {
@@ -405,7 +431,7 @@ async function run() {
   /* ---------- one loop ---------- */
   let state = null, prev = 0, clock = 0, flow = 0, boost = 0, over = null, glOn = null, ctaLight = false, brandCut = -1, lastY = 0, up = 0, pillOn = false; const pill = $('.pill'), bLight = $('.b-light'), bDark = $('.b-dark'); const cta = $('.cta');
   function tick(ms) {
-    requestAnimationFrame(tick); lenis.raf(ms); const gap = ms - prev, dt = Math.min(.05, gap / 1000 || .016); prev = ms; clock += dt;
+    requestAnimationFrame(tick); lenis.raf(ms); const gap = ms - prev, dt = Math.min(.05, gap / 1000 || .016); prev = ms; clock += dt; pt.loop = true; pointerFrame(dt);
     const y = clamp(lenis.scroll ?? scrollY, 0, maxY), st = stateAt(y); state = st;
     // the flow clock: everything moves by time; scrolling adds at most half as much again, building up and fading gently
     boost += (clamp(Math.abs(lenis.velocity) / 30) - boost) * (1 - Math.exp(-dt * 2.2));
